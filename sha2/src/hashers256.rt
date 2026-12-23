@@ -1,0 +1,190 @@
+// Copyright 2026 The sha2-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! SHA-224 and SHA-256, on the context of the copied package `sha256`.
+
+use crate::digest::Digest;
+use std::fmt;
+use std::marker::Model;
+use sha256::{SHA224_Init, SHA256_CTX, SHA256_Final, SHA256_Init, SHA256_Update};
+
+ghost { from Rattle.core.specs.Traits.Clone use Equal, always };
+
+/// A message that is being hashed with SHA-224. A contract sees it as `specs.Hasher`: `specs.after256 specs.iv224
+/// message` after `message`, in whatever pieces it came.
+#[derive(Drop)]
+pub struct Sha224 {
+    ctx: SHA256_CTX,
+}
+
+impl Model for Sha224 {
+    ghost Value = { specs.Hasher };
+    ghost Sha224 = { λ ctx. specs.seen ctx.h ctx.«data» ctx.num ctx.len };
+}
+
+impl Sha224 {
+    /// The digest of the message. The hasher stays as it is.
+    #[inline]
+    fn closed(&self) -> [u8; 28]
+        ensures { (message : List ℕ) → self.now ≡ specs.after256 specs.iv224 message → result ≡ specs.sha224 message }
+    {
+        let whole = SHA256_Final(&self.ctx);
+        let mut md = [0; 28];
+        md.copy_from_slice(whole.split_at(28).0);
+        md
+    }
+}
+
+impl Clone for Sha224 {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Sha224 {
+        Sha224 { ctx: self.ctx }
+    }
+}
+
+impl Default for Sha224 {
+    ghost is_default = { λ it. it ≡ specs.after256 specs.iv224 [] };
+
+    #[inline]
+    fn default() -> Sha224 {
+        Sha224::new()
+    }
+}
+
+/// Doesn't show anything of the message.
+impl fmt::Debug for Sha224 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha224 { ... }")
+    }
+}
+
+impl Digest for Sha224 {
+    type Output = [u8; 28];
+
+    ghost after = { specs.after256 specs.iv224 };
+    ghost digest_of = { specs.sha224 };
+    ghost size = { 28 };
+
+    #[inline]
+    fn new() -> Sha224 {
+        Sha224 { ctx: SHA224_Init() }
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, bytes: &[u8]) {
+        SHA256_Update(&mut self.ctx, bytes);
+    }
+
+    #[inline]
+    fn finalize(self) -> [u8; 28] {
+        self.closed()
+    }
+
+    #[inline]
+    fn finalize_reset(&mut self) -> [u8; 28] {
+        let digest = self.closed();
+        *self = Sha224::new();
+        digest
+    }
+
+    #[inline]
+    fn reset(&mut self) {
+        *self = Sha224::new();
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        28
+    }
+}
+
+/// A message that is being hashed with SHA-256. A contract sees it as `specs.Hasher`: `specs.after256 specs.iv256
+/// message` after `message`, in whatever pieces it came.
+#[derive(Drop)]
+pub struct Sha256 {
+    ctx: SHA256_CTX,
+}
+
+impl Model for Sha256 {
+    ghost Value = { specs.Hasher };
+    ghost Sha256 = { λ ctx. specs.seen ctx.h ctx.«data» ctx.num ctx.len };
+}
+
+impl Sha256 {
+    /// The digest of the message. The hasher stays as it is.
+    #[inline]
+    fn closed(&self) -> [u8; 32]
+        ensures { (message : List ℕ) → self.now ≡ specs.after256 specs.iv256 message → result ≡ specs.sha256 message }
+    {
+        SHA256_Final(&self.ctx)
+    }
+}
+
+impl Clone for Sha256 {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Sha256 {
+        Sha256 { ctx: self.ctx }
+    }
+}
+
+impl Default for Sha256 {
+    ghost is_default = { λ it. it ≡ specs.after256 specs.iv256 [] };
+
+    #[inline]
+    fn default() -> Sha256 {
+        Sha256::new()
+    }
+}
+
+/// Doesn't show anything of the message.
+impl fmt::Debug for Sha256 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha256 { ... }")
+    }
+}
+
+impl Digest for Sha256 {
+    type Output = [u8; 32];
+
+    ghost after = { specs.after256 specs.iv256 };
+    ghost digest_of = { specs.sha256 };
+    ghost size = { 32 };
+
+    #[inline]
+    fn new() -> Sha256 {
+        Sha256 { ctx: SHA256_Init() }
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, bytes: &[u8]) {
+        SHA256_Update(&mut self.ctx, bytes);
+    }
+
+    #[inline]
+    fn finalize(self) -> [u8; 32] {
+        self.closed()
+    }
+
+    #[inline]
+    fn finalize_reset(&mut self) -> [u8; 32] {
+        let digest = self.closed();
+        *self = Sha256::new();
+        digest
+    }
+
+    #[inline]
+    fn reset(&mut self) {
+        *self = Sha256::new();
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        32
+    }
+}

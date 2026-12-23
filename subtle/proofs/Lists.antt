@@ -1,0 +1,89 @@
+-- Copyright 2026 The subtle-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Two lists agree on one more element, and a choice of 0 or 1 that goes on with `&`.
+
+from Prim.Native.Nat use bit_and, suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_at
+from native.Bits use zero-bit_and
+from native.List use drop, drop-append, drop-drop, drop_of_length-le, get_elem?, length, length-append, length-drop,
+    length-take_of_le, set, set-eq-take-append-cons-drop, take, take-append_of_le, take_of_length-le
+from std.Bool use Bool, cond, false, false≢true, true
+from std.List use List, [], append_assoc, ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+mod _ {A : Type 0} where
+  first : A → List A → A
+  first d [] = d
+  first d (h ∷ _) = h
+
+  after : List A → List A
+  after [] = []
+  after (_ ∷ t) = t
+
+  pub snoc-inj : (p q : List A) (a b : A) → length p ≡ length q → p ++ [ a ] ≡ q ++ [ b ] → (p ≡ q) × (a ≡ b)
+  unfolding first after
+  snoc-inj [] [] a b _ e = (refl, ap (first a) e)
+  snoc-inj [] (y ∷ ys) a b size e = absurd (omega size)
+  snoc-inj (x ∷ xs) [] a b size e = absurd (omega size)
+  snoc-inj (x ∷ xs) (y ∷ ys) a b size e =
+      let rest = snoc-inj xs ys a b (omega size) (ap after e) in
+      let head : x ≡ y = ap (first x) e in
+      (cc (head, rest.0), rest.1)
+
+  -- The first i + 1 elements agree just when the first i do and so do the elements at i.
+  pub take-step : (l r : List A) (i : ℕ) (a b : A) → length l ≡ length r → i < length l → get_elem? l i ≡ some a
+      → get_elem? r i ≡ some b → (take (suc i) l ≡ take (suc i) r) ↔ ((take i l ≡ take i r) × (a ≡ b))
+  take-step l r i a b same lt fa fb =
+      let el = take_at l i fa in
+      let er = take_at r i fb in
+      let lens : length (take i l) ≡ length (take i r) =
+        length-take_of_le i l (omega lt) ∙ sym (length-take_of_le i r (omega (lt, same))) in
+      (λ e. snoc-inj _ _ a b lens (sym el ∙ e ∙ er), λ p. el ∙ cc (p.0, p.1) ∙ sym er)
+
+  -- One more element of X written over the elements of A
+  pub set-step : (X Y : List A) (i : ℕ) (x : A) → length X ≡ length Y → i < length Y → get_elem? X i ≡ some x
+      → set (take i X ++ drop i Y) i x ≡ take (suc i) X ++ drop (suc i) Y
+  set-step X Y i x same lt fx =
+      let P = take i X in
+      let Q = drop i Y in
+      let lp : length P ≡ i = length-take_of_le i X (omega (lt, same)) in
+      let lq = length-drop i Y in
+      let lpq = length-append P Q in
+      let written = set-eq-take-append-cons-drop (P ++ Q) i x (omega (lp, lq, lpq, lt)) in
+      let front : take i (P ++ Q) ≡ P = take-append_of_le i P Q (omega lp) ∙ take_of_length-le P {i = i} (omega lp) in
+      let gone : drop (suc i) P ≡ [] = drop_of_length-le P {i = suc i} (omega lp) in
+      let one : suc i - length P ≡ 1 = omega lp in
+      let up : i + 1 ≡ suc i = omega in
+      let back : drop (suc i) (P ++ Q) ≡ drop (suc i) Y =
+        drop-append (suc i) P Q ∙ ap (λ l. l ++ drop (suc i - length P) Q) gone
+        ∙ ap (λ k. drop k Q) one ∙ drop-drop 1 i Y ∙ ap (λ k. drop k Y) up in
+      let next = take_at X i fx in
+      written ∙ cc (front, back) ∙ sym (append_assoc P [ x ] (drop (suc i) Y)) ∙ ap (λ l. l ++ drop (suc i) Y) (sym next)
+
+  -- One of two lists of one length
+  pub cond-length : (c : Bool) (a b : List A) → length b ≡ length a → length (cond c b a) ≡ length a
+  cond-length true a b e = e
+  cond-length false a b e = refl
+
+  -- An element of one of two lists
+  pub cond-elem : (c : Bool) (a b : List A) (i : ℕ) (x y : A) → get_elem? a i ≡ some x → get_elem? b i ≡ some y
+      → get_elem? (cond c b a) i ≡ some (cond c y x)
+  cond-elem true a b i x y fa fb = fb
+  cond-elem false a b i x y fa fb = fa
+
+-- x stays 0 or 1, and is 1 just when it was and the choice is true.
+pub and-bit : (x u : ℕ) (c : Bool) → x ≤ 1 → u ≡ cond c 1 0
+    → (bit_and x u ≤ 1) × ((bit_and x u ≡ 1) ↔ ((x ≡ 1) × (c ≡ true)))
+and-bit zero u c _ ud =
+    let z = zero-bit_and u in
+    (omega z, (λ h. absurd (omega (z, h)), λ p. absurd (omega p.0)))
+and-bit (suc zero) u true _ ud =
+    let o : bit_and 1 u ≡ 1 = ap (λ v. bit_and 1 v) ud in
+    (omega o, (λ _. (refl, refl), λ _. o))
+and-bit (suc zero) u false _ ud =
+    let o : bit_and 1 u ≡ 0 = ap (λ v. bit_and 1 v) ud in
+    (omega o, (λ h. absurd (omega (o, h)), λ p. absurd (false≢true p.1)))
+and-bit (suc (suc x)) u c small ud = absurd (omega small)

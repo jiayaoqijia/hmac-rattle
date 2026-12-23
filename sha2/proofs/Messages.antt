@@ -1,0 +1,92 @@
+-- Copyright 2026 The sha1-rattle Authors
+-- Copyright 2026 The sha2-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- A hasher is what `after256` or `after512` says exactly when the context in it holds the message, as the copied
+-- packages say it. And the compression functions through a list of blocks.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌^◌, ◌≤◌
+use Rattle.sha256.specs.Fips as small
+use Rattle.sha256.specs.Internal as small_holds
+use Rattle.sha512.specs.Fips as large
+use Rattle.sha512.specs.Internal as large_holds
+from Rattle.sha2.specs.State use Hasher, after256, after512, compress_all256, compress_all512, seen
+from native.List use get_elem?, length, take, take_of_length-le
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub holds256 : (iv m h kept : List ℕ) (num len : ℕ) → seen h kept num len ≡ after256 iv m →
+    small_holds.Holds iv m h kept num len
+unfolding after256
+holds256 iv m h kept num len is = record {
+  hashed = ap (λ it. it.value) is;
+  count = ap (λ it. it.filled) is;
+  rest = ap (λ it. it.rest) is;
+  total = ap (λ it. it.size) is;
+}
+
+pub is-after256 : (iv m h kept : List ℕ) (num len : ℕ) → small_holds.Holds iv m h kept num len →
+    seen h kept num len ≡ after256 iv m
+unfolding after256
+is-after256 iv m h kept num len held =
+    λ i. record { value = held.hashed i; rest = held.rest i; filled = held.count i; size = held.total i }
+
+pub holds512 : (iv m h kept : List ℕ) (num len : ℕ) → seen h kept num len ≡ after512 iv m →
+    large_holds.Holds iv m h kept num len
+unfolding after512
+holds512 iv m h kept num len is = record {
+  hashed = ap (λ it. it.value) is;
+  count = ap (λ it. it.filled) is;
+  rest = ap (λ it. it.rest) is;
+  total = ap (λ it. it.size) is;
+}
+
+pub is-after512 : (iv m h kept : List ℕ) (num len : ℕ) → large_holds.Holds iv m h kept num len →
+    seen h kept num len ≡ after512 iv m
+unfolding after512
+is-after512 iv m h kept num len held =
+    λ i. record { value = held.hashed i; rest = held.rest i; filled = held.count i; size = held.total i }
+
+-- ---- Blocks in a list
+
+read-next : {A : Type 0} (l : List A) (i : ℕ) (x : A) → get_elem? l i ≡ some x → take (suc i) l ≡ take i l ++ [ x ]
+read-next [] i x is = absurd cc
+read-next (y ∷ l) zero x is = cc
+read-next (y ∷ l) (suc i) x is = ap (λ rest. y ∷ rest) (read-next l i x is)
+
+pub one-block256 : (s b : List ℕ) → length b ≡ 64 → small.hash s b 1 ≡ small.compress s b
+unfolding small.hash
+one-block256 s b size = ap (small.compress s) (take_of_length-le b {i = 64} (omega size))
+
+pub one-block512 : (s b : List ℕ) → length b ≡ 128 → large.hash s b 1 ≡ large.compress s b
+unfolding large.hash
+one-block512 s b size = ap (large.compress s) (take_of_length-le b {i = 128} (omega size))
+
+append256 : (start m : List ℕ) (blocks : List (List ℕ))
+    → small.compress (compress_all256 start blocks) m ≡ compress_all256 start (blocks ++ [ m ])
+unfolding compress_all256
+append256 start m [] = refl
+append256 start m (first ∷ blocks) = append256 (small.compress start first) m blocks
+
+pub all-next256 : (start m : List ℕ) (blocks : List (List ℕ)) (i : ℕ)
+    → get_elem? blocks i ≡ some m
+    → small.compress (compress_all256 start (take i blocks)) m ≡ compress_all256 start (take (i + 1) blocks)
+all-next256 start m blocks i is =
+    let next : i + 1 ≡ suc i = omega in
+    append256 start m (take i blocks) ∙ ap (compress_all256 start) (sym (read-next blocks i m is))
+    ∙ ap (λ n. compress_all256 start (take n blocks)) (sym next)
+
+append512 : (start m : List ℕ) (blocks : List (List ℕ))
+    → large.compress (compress_all512 start blocks) m ≡ compress_all512 start (blocks ++ [ m ])
+unfolding compress_all512
+append512 start m [] = refl
+append512 start m (first ∷ blocks) = append512 (large.compress start first) m blocks
+
+pub all-next512 : (start m : List ℕ) (blocks : List (List ℕ)) (i : ℕ)
+    → get_elem? blocks i ≡ some m
+    → large.compress (compress_all512 start (take i blocks)) m ≡ compress_all512 start (take (i + 1) blocks)
+all-next512 start m blocks i is =
+    let next : i + 1 ≡ suc i = omega in
+    append512 start m (take i blocks) ∙ ap (compress_all512 start) (sym (read-next blocks i m is))
+    ∙ ap (λ n. compress_all512 start (take n blocks)) (sym next)

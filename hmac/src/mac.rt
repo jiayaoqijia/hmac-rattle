@@ -1,0 +1,154 @@
+// Copyright 2026 The hmac-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The interface of a MAC, as the trait `Mac` of the Rust crate `digest`, and its errors.
+
+use std::fmt;
+use std::marker::Model;
+
+ghost { from Rattle.core.specs.Traits.Cmp use text_eq };
+
+/// A key of a length that a MAC doesn't take. HMAC takes keys of every length, so it never gives this.
+#[derive(Clone, Copy, Drop)]
+pub struct InvalidLength;
+
+/// A contract sees nothing in it.
+impl Model for InvalidLength {
+    ghost Value = { ⊤ };
+    ghost InvalidLength = { tt };
+}
+
+impl fmt::Debug for InvalidLength {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("InvalidLength")
+    }
+}
+
+impl fmt::Display for InvalidLength {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Invalid Length")
+    }
+}
+
+/// A tag that isn't the right one.
+#[derive(Clone, Copy, Drop)]
+pub struct MacError;
+
+/// A contract sees nothing in it.
+impl Model for MacError {
+    ghost Value = { ⊤ };
+    ghost MacError = { tt };
+}
+
+impl fmt::Debug for MacError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MacError")
+    }
+}
+
+impl fmt::Display for MacError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MAC tag mismatch")
+    }
+}
+
+/// A tag. A contract sees its bytes.
+#[derive(Clone, Copy, Drop)]
+pub struct CtOutput<T: Drop> {
+    bytes: T,
+}
+
+impl<T: Drop> Model for CtOutput<T> {
+    ghost Value = { T };
+    ghost CtOutput = { λ bytes. bytes };
+}
+
+impl<T: Drop> CtOutput<T> {
+    /// A tag of these bytes.
+    #[inline]
+    pub fn new(bytes: T) -> CtOutput<T>
+        ensures { result ≡ bytes }
+    {
+        CtOutput { bytes }
+    }
+
+    /// The bytes of the tag.
+    #[inline]
+    pub fn into_bytes(self) -> T
+        ensures { result ≡ self }
+    {
+        self.bytes
+    }
+}
+
+/// A MAC that takes a text in pieces and gives its tag.
+///
+/// Contracts see a MAC by the key and the text that it has got: `keyed key text` is the MAC after them, in whatever
+/// pieces the text came. `tag_of key text` is the tag that the standard gives, and `bytes_of` its bytes.
+pub trait Mac: Drop {
+    /// The tag, as an array of bytes.
+    type Output: Drop;
+
+    ghost keyed: { List ℕ → List ℕ → Self };
+    ghost tag_of: { List ℕ → List ℕ → Self-Output };
+    ghost bytes_of: { Self-Output → List ℕ };
+    ghost size: { ℕ };
+
+    /// A MAC with this key, which has got no text yet. HMAC takes keys of every length.
+    fn new_from_slice(key: &[u8]) -> Result<Self, InvalidLength>
+        ensures { result ≡ Ok (keyed key.now []) };
+
+    /// Adds these bytes at the end of the text. `update` does the same for anything that can be seen as bytes.
+    fn update_bytes(&mut self, data: &[u8])
+        ensures { (key text : List ℕ) → self.old ≡ keyed key text → self.new ≡ keyed key (text ++ «data».now) };
+
+    /// The tag of the text.
+    fn finalize(self) -> CtOutput<Self::Output>
+        ensures { (key text : List ℕ) → self ≡ keyed key text → result ≡ tag_of key text };
+
+    /// Whether `tag` is the whole tag of the text. The bytes are compared with no branch on them.
+    fn verify_slice(self, tag: &[u8]) -> Result<(), MacError>
+        ensures {
+            (key text : List ℕ) → self ≡ keyed key text →
+              result ≡ cond (text_eq tag.now (bytes_of (tag_of key text))) (Ok tt) (Err tt)
+        };
+
+    /// Whether `tag` has 1 to `size` bytes, and they start the tag of the text. The bytes are compared with no branch
+    /// on them.
+    fn verify_truncated_left(self, tag: &[u8]) -> Result<(), MacError>
+        ensures {
+            (key text : List ℕ) → self ≡ keyed key text →
+              result ≡ cond (specs.accepts_left size tag.now (bytes_of (tag_of key text))) (Ok tt) (Err tt)
+        };
+
+    /// How many bytes a tag has.
+    fn output_size() -> usize
+        ensures { result ≡ size };
+
+    /// Adds `data` at the end of the text.
+    #[inline]
+    final fn update<T: AsRef<[u8]> + Drop>(&mut self, data: T)
+        ensures {
+            (bytes : List ℕ) × T-AsSlice.as_ref_gives «data» bytes
+            × ((key text : List ℕ)
+              → self.old ≡ Self-Mac.keyed key text
+              → self.new ≡ Self-Mac.keyed key (text ++ bytes))
+        }
+    {
+        self.update_bytes(data.as_ref());
+    }
+
+    /// The same for a chain of calls.
+    #[inline]
+    final fn chain_update<T: AsRef<[u8]> + Drop>(mut self, data: T) -> Self
+        ensures {
+            (bytes : List ℕ) × T-AsSlice.as_ref_gives «data» bytes
+            × ((key text : List ℕ)
+              → self ≡ Self-Mac.keyed key text
+              → result ≡ Self-Mac.keyed key (text ++ bytes))
+        }
+    {
+        self.update_bytes(data.as_ref());
+        self
+    }
+}

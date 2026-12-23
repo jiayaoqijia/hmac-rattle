@@ -1,0 +1,30 @@
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Lemmas on comparing tags: `text_eq` is the verdict of a comparison that is right, and lists of different lengths
+-- are unequal.
+
+from Rattle.core.specs.Lemmas.Text.Pattern use text_eq-eq
+from Rattle.core.specs.Traits.Cmp use text_eq
+from Prim.Native.Nat use ℕ
+from native.List use length
+from std.Bool use Bool, false, true
+from std.List use List
+from std.Logic use ◌↔◌, ◌≢◌
+from std.Path use ap, refl, sym, ◌≡◌
+
+pub text_eq-of : (xs ys : List ℕ) (c : Bool) → ((c ≡ true) ↔ (ys ≡ xs)) → text_eq xs ys ≡ c
+text_eq-of xs ys c h = go (text_eq xs ys) refl c h
+  where
+    go : (b : Bool) → text_eq xs ys ≡ b → (c : Bool) → ((c ≡ true) ↔ (ys ≡ xs)) → text_eq xs ys ≡ c
+    go true e true h = e
+    go false e false h = e
+    go true e false h = absurd (cc (h.1 (sym ((text_eq-eq xs ys).0 e))))
+    go false e true h = absurd (cc (e, (text_eq-eq xs ys).1 (sym (h.0 refl))))
+
+pub text_eq-lengths : (xs ys : List ℕ) → length xs ≢ length ys → text_eq xs ys ≡ false
+text_eq-lengths xs ys apart = go (text_eq xs ys) refl
+  where
+    go : (b : Bool) → text_eq xs ys ≡ b → text_eq xs ys ≡ false
+    go false e = e
+    go true e = absurd (apart (ap length ((text_eq-eq xs ys).0 e)))

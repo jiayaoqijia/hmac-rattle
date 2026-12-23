@@ -1,0 +1,372 @@
+// Copyright 2026 The sha2-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! SHA-384, SHA-512, SHA-512/224 and SHA-512/256, on the context of the copied package `sha512`.
+
+use crate::digest::Digest;
+use std::fmt;
+use std::marker::Model;
+use sha512::{SHA384_Init, SHA512_CTX, SHA512_Final, SHA512_Init, SHA512_Update, sha512_224_init, sha512_256_init};
+
+ghost { from Rattle.core.specs.Traits.Clone use Equal, always };
+
+/// A message that is being hashed with SHA-384. A contract sees it as `specs.Hasher`: `specs.after512 specs.iv384
+/// message` after `message`, in whatever pieces it came.
+#[derive(Drop)]
+pub struct Sha384 {
+    ctx: SHA512_CTX,
+}
+
+impl Model for Sha384 {
+    ghost Value = { specs.Hasher };
+    ghost Sha384 = { λ ctx. specs.seen ctx.h ctx.«data» ctx.num ctx.len };
+}
+
+impl Sha384 {
+    /// The digest of the message. The hasher stays as it is.
+    #[inline]
+    fn closed(&self) -> [u8; 48]
+        ensures { (message : List ℕ) → self.now ≡ specs.after512 specs.iv384 message → result ≡ specs.sha384 message }
+    {
+        let whole = SHA512_Final(&self.ctx);
+        let mut md = [0; 48];
+        md.copy_from_slice(whole.split_at(48).0);
+        md
+    }
+}
+
+impl Clone for Sha384 {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Sha384 {
+        Sha384 { ctx: self.ctx }
+    }
+}
+
+impl Default for Sha384 {
+    ghost is_default = { λ it. it ≡ specs.after512 specs.iv384 [] };
+
+    #[inline]
+    fn default() -> Sha384 {
+        Sha384::new()
+    }
+}
+
+/// Doesn't show anything of the message.
+impl fmt::Debug for Sha384 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha384 { ... }")
+    }
+}
+
+impl Digest for Sha384 {
+    type Output = [u8; 48];
+
+    ghost after = { specs.after512 specs.iv384 };
+    ghost digest_of = { specs.sha384 };
+    ghost size = { 48 };
+
+    #[inline]
+    fn new() -> Sha384 {
+        Sha384 { ctx: SHA384_Init() }
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, bytes: &[u8]) {
+        SHA512_Update(&mut self.ctx, bytes);
+    }
+
+    #[inline]
+    fn finalize(self) -> [u8; 48] {
+        self.closed()
+    }
+
+    #[inline]
+    fn finalize_reset(&mut self) -> [u8; 48] {
+        let digest = self.closed();
+        *self = Sha384::new();
+        digest
+    }
+
+    #[inline]
+    fn reset(&mut self) {
+        *self = Sha384::new();
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        48
+    }
+}
+
+/// A message that is being hashed with SHA-512. A contract sees it as `specs.Hasher`: `specs.after512 specs.iv512
+/// message` after `message`, in whatever pieces it came.
+#[derive(Drop)]
+pub struct Sha512 {
+    ctx: SHA512_CTX,
+}
+
+impl Model for Sha512 {
+    ghost Value = { specs.Hasher };
+    ghost Sha512 = { λ ctx. specs.seen ctx.h ctx.«data» ctx.num ctx.len };
+}
+
+impl Sha512 {
+    /// The digest of the message. The hasher stays as it is.
+    #[inline]
+    fn closed(&self) -> [u8; 64]
+        ensures { (message : List ℕ) → self.now ≡ specs.after512 specs.iv512 message → result ≡ specs.sha512 message }
+    {
+        SHA512_Final(&self.ctx)
+    }
+}
+
+impl Clone for Sha512 {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Sha512 {
+        Sha512 { ctx: self.ctx }
+    }
+}
+
+impl Default for Sha512 {
+    ghost is_default = { λ it. it ≡ specs.after512 specs.iv512 [] };
+
+    #[inline]
+    fn default() -> Sha512 {
+        Sha512::new()
+    }
+}
+
+/// Doesn't show anything of the message.
+impl fmt::Debug for Sha512 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha512 { ... }")
+    }
+}
+
+impl Digest for Sha512 {
+    type Output = [u8; 64];
+
+    ghost after = { specs.after512 specs.iv512 };
+    ghost digest_of = { specs.sha512 };
+    ghost size = { 64 };
+
+    #[inline]
+    fn new() -> Sha512 {
+        Sha512 { ctx: SHA512_Init() }
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, bytes: &[u8]) {
+        SHA512_Update(&mut self.ctx, bytes);
+    }
+
+    #[inline]
+    fn finalize(self) -> [u8; 64] {
+        self.closed()
+    }
+
+    #[inline]
+    fn finalize_reset(&mut self) -> [u8; 64] {
+        let digest = self.closed();
+        *self = Sha512::new();
+        digest
+    }
+
+    #[inline]
+    fn reset(&mut self) {
+        *self = Sha512::new();
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        64
+    }
+}
+
+/// A message that is being hashed with SHA-512/224. A contract sees it as `specs.Hasher`: `specs.after512 specs.iv512_224
+/// message` after `message`, in whatever pieces it came.
+#[derive(Drop)]
+pub struct Sha512_224 {
+    ctx: SHA512_CTX,
+}
+
+impl Model for Sha512_224 {
+    ghost Value = { specs.Hasher };
+    ghost Sha512_224 = { λ ctx. specs.seen ctx.h ctx.«data» ctx.num ctx.len };
+}
+
+impl Sha512_224 {
+    /// The digest of the message. The hasher stays as it is.
+    #[inline]
+    fn closed(&self) -> [u8; 28]
+        ensures { (message : List ℕ) → self.now ≡ specs.after512 specs.iv512_224 message → result ≡ specs.sha512_224 message }
+    {
+        let whole = SHA512_Final(&self.ctx);
+        let mut md = [0; 28];
+        md.copy_from_slice(whole.split_at(28).0);
+        md
+    }
+}
+
+impl Clone for Sha512_224 {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Sha512_224 {
+        Sha512_224 { ctx: self.ctx }
+    }
+}
+
+impl Default for Sha512_224 {
+    ghost is_default = { λ it. it ≡ specs.after512 specs.iv512_224 [] };
+
+    #[inline]
+    fn default() -> Sha512_224 {
+        Sha512_224::new()
+    }
+}
+
+/// Doesn't show anything of the message.
+impl fmt::Debug for Sha512_224 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha512_224 { ... }")
+    }
+}
+
+impl Digest for Sha512_224 {
+    type Output = [u8; 28];
+
+    ghost after = { specs.after512 specs.iv512_224 };
+    ghost digest_of = { specs.sha512_224 };
+    ghost size = { 28 };
+
+    #[inline]
+    fn new() -> Sha512_224 {
+        Sha512_224 { ctx: sha512_224_init() }
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, bytes: &[u8]) {
+        SHA512_Update(&mut self.ctx, bytes);
+    }
+
+    #[inline]
+    fn finalize(self) -> [u8; 28] {
+        self.closed()
+    }
+
+    #[inline]
+    fn finalize_reset(&mut self) -> [u8; 28] {
+        let digest = self.closed();
+        *self = Sha512_224::new();
+        digest
+    }
+
+    #[inline]
+    fn reset(&mut self) {
+        *self = Sha512_224::new();
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        28
+    }
+}
+
+/// A message that is being hashed with SHA-512/256. A contract sees it as `specs.Hasher`: `specs.after512 specs.iv512_256
+/// message` after `message`, in whatever pieces it came.
+#[derive(Drop)]
+pub struct Sha512_256 {
+    ctx: SHA512_CTX,
+}
+
+impl Model for Sha512_256 {
+    ghost Value = { specs.Hasher };
+    ghost Sha512_256 = { λ ctx. specs.seen ctx.h ctx.«data» ctx.num ctx.len };
+}
+
+impl Sha512_256 {
+    /// The digest of the message. The hasher stays as it is.
+    #[inline]
+    fn closed(&self) -> [u8; 32]
+        ensures { (message : List ℕ) → self.now ≡ specs.after512 specs.iv512_256 message → result ≡ specs.sha512_256 message }
+    {
+        let whole = SHA512_Final(&self.ctx);
+        let mut md = [0; 32];
+        md.copy_from_slice(whole.split_at(32).0);
+        md
+    }
+}
+
+impl Clone for Sha512_256 {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Sha512_256 {
+        Sha512_256 { ctx: self.ctx }
+    }
+}
+
+impl Default for Sha512_256 {
+    ghost is_default = { λ it. it ≡ specs.after512 specs.iv512_256 [] };
+
+    #[inline]
+    fn default() -> Sha512_256 {
+        Sha512_256::new()
+    }
+}
+
+/// Doesn't show anything of the message.
+impl fmt::Debug for Sha512_256 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sha512_256 { ... }")
+    }
+}
+
+impl Digest for Sha512_256 {
+    type Output = [u8; 32];
+
+    ghost after = { specs.after512 specs.iv512_256 };
+    ghost digest_of = { specs.sha512_256 };
+    ghost size = { 32 };
+
+    #[inline]
+    fn new() -> Sha512_256 {
+        Sha512_256 { ctx: sha512_256_init() }
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, bytes: &[u8]) {
+        SHA512_Update(&mut self.ctx, bytes);
+    }
+
+    #[inline]
+    fn finalize(self) -> [u8; 32] {
+        self.closed()
+    }
+
+    #[inline]
+    fn finalize_reset(&mut self) -> [u8; 32] {
+        let digest = self.closed();
+        *self = Sha512_256::new();
+        digest
+    }
+
+    #[inline]
+    fn reset(&mut self) {
+        *self = Sha512_256::new();
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        32
+    }
+}

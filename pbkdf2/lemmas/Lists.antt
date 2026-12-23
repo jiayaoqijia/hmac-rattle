@@ -1,0 +1,125 @@
+-- Copyright 2026 The scrypt-rattle Authors
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Lemmas on lists and on the definitions of `specs/`, at plain variables.
+
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_written
+from Rattle.pbkdf2.specs.Crate use wrapped_blocks
+from Rattle.pbkdf2.specs.Internal use paste
+from Rattle.pbkdf2.specs.Rfc use blocks, f, u, xor
+from native.List use
+    drop, drop-drop, drop_left, drop_of_length-le, get_elem?, length, length-append, length-take_of_le, set, take,
+    take-append,
+    take_left, take_of_length-le
+from std.List use List, [], append-nil, append_assoc, ◌++◌, ◌∷◌
+from std.Option use some
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- Writing into a buffer
+
+-- What two splits and a copy leave of a buffer. This is `put-is` of openssl-rattle's SHA-256.
+pub put-is : (old source new a a2 b b2 c2 d d2 : List ℕ) (at size : ℕ) → size ≡ length source →
+    a ≡ take at old → b ≡ drop at old → new ≡ a2 ++ b2 → a2 ≡ a → d ≡ drop size b → b2 ≡ c2 ++ d2 →
+    c2 ≡ source → d2 ≡ d → new ≡ paste at old source
+put-is old source new a a2 b b2 c2 d d2 at size is_size is_a is_b is_new is_a2 is_d is_b2 is_c2 is_d2 =
+    let rest : drop size b ≡ drop (at + length source) old =
+      ap (drop size) is_b ∙ drop-drop size at old ∙ ap (λ n. drop (at + n) old) is_size in cc
+
+-- After a write, the buffer is as before up to its place, and then has what was written.
+pub paste-take : (old new : List ℕ) (at : ℕ) → at ≤ length old →
+    take (at + length new) (paste at old new) ≡ take at old ++ new
+paste-take old new at fits =
+    let size : length (take at old ++ new) ≡ at + length new =
+      length-append (take at old) new ∙ ap (λ n. n + length new) (length-take_of_le at old fits) in
+    ap (take (at + length new)) (sym (append_assoc (take at old) new (drop (at + length new) old)))
+    ∙ ap (λ n. take n ((take at old ++ new) ++ drop (at + length new) old)) (sym size)
+    ∙ take_left (take at old ++ new) (drop (at + length new) old)
+
+-- What is written right after `one` goes behind it. This is `paste-more` of blake3-rattle.
+pub paste-more : (at place : ℕ) (old one two now : List ℕ) → at + length one + length two ≤ length old →
+    place ≡ at + length one → now ≡ paste place (paste at old one) two → now ≡ paste at old (one ++ two)
+paste-more at place old one two now fits here is =
+    let front : take (at + length one) (paste at old one) ≡ take at old ++ one = paste-take old one at omega in
+    let size : length (take at old ++ one) ≡ at + length one =
+      length-append (take at old) one ∙ ap (λ n. n + length one) (length-take_of_le at old omega) in
+    let behind : drop (at + length one + length two) (paste at old one) ≡ drop (at + length (one ++ two)) old =
+      let all : at + length one + length two ≡ length (take at old ++ one) + length two = omega in
+      let sum : at + length one + length two ≡ at + length (one ++ two) = omega (length-append one two) in
+        ap (λ n. drop n (paste at old one)) all
+        ∙ ap (drop (length (take at old ++ one) + length two))
+            (sym (append_assoc (take at old) one (drop (at + length one) old)))
+        ∙ sym (drop-drop (length two) (length (take at old ++ one))
+            ((take at old ++ one) ++ drop (at + length one) old))
+        ∙ ap (drop (length two)) (drop_left (take at old ++ one) (drop (at + length one) old))
+        ∙ drop-drop (length two) (at + length one) old
+        ∙ ap (λ n. drop n old) sum in
+      is
+      ∙ ap (λ n. paste n (paste at old one) two) here
+      ∙ (λ i. front i ++ (two ++ behind i))
+      ∙ append_assoc (take at old) one (two ++ drop (at + length (one ++ two)) old)
+      ∙ ap (λ it. take at old ++ it) (sym (append_assoc one two (drop (at + length (one ++ two)) old)))
+
+-- ---- The exclusive or, a byte at a time
+
+pub xor-none : (out a b : List ℕ) → take 0 out ≡ xor (take 0 a) (take 0 b)
+unfolding xor
+xor-none out a b = refl
+
+xor-next : (a b : List ℕ) (i x y : ℕ) → get_elem? a i ≡ some x → get_elem? b i ≡ some y →
+    xor (take (suc i) a) (take (suc i) b) ≡ xor (take i a) (take i b) ++ [ bit_xor x y ]
+unfolding xor
+xor-next [] b i x y is_x is_y = absurd cc
+xor-next (a0 ∷ a) [] i x y is_x is_y = absurd cc
+xor-next (a0 ∷ a) (b0 ∷ b) zero x y is_x is_y = cc
+xor-next (a0 ∷ a) (b0 ∷ b) (suc i) x y is_x is_y = ap (λ rest. bit_xor a0 b0 ∷ rest) (xor-next a b i x y is_x is_y)
+
+pub xor-step : (out a b : List ℕ) (i x y : ℕ) → i < length out → get_elem? a i ≡ some x → get_elem? b i ≡ some y →
+    take i out ≡ xor (take i a) (take i b) →
+    take (i + 1) (set out i (bit_xor x y)) ≡ xor (take (i + 1) a) (take (i + 1) b)
+xor-step out a b i x y below is_x is_y so_far =
+    let at : i + 1 ≡ suc i = omega in
+      rw at
+        (take_written out i (bit_xor x y) below
+        ∙ ap (λ l. l ++ [ bit_xor x y ]) so_far
+        ∙ sym (xor-next a b i x y is_x is_y))
+
+pub xor-done : (out a b : List ℕ) (n : ℕ) → length out ≤ n → length a ≤ n → length b ≤ n →
+    take n out ≡ xor (take n a) (take n b) → out ≡ xor a b
+xor-done out a b n all_out all_a all_b is =
+    sym (take_of_length-le out all_out) ∙ is ∙ λ i. xor (take_of_length-le a all_a i) (take_of_length-le b all_b i)
+
+-- ---- The sums of a block
+
+pub f-zero : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (i : ℕ) → f R P S 0 i ≡ f R P S 1 i
+unfolding f
+f-zero R P S i = refl
+
+pub f-one : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (i : ℕ) → f R P S 1 i ≡ u R P S i 1
+unfolding f
+f-one R P S i = refl
+
+pub f-next : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (j i : ℕ) → 1 ≤ j → f R P S (suc j) i ≡ xor (f R P S j i) (u R P S i (suc j))
+unfolding f
+f-next R P S zero i positive = absurd omega
+f-next R P S (suc c) i positive = refl
+
+pub u-next : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (i j : ℕ) → u R P S i (suc j) ≡ R P (u R P S i j)
+unfolding u
+u-next R P S i j = refl
+
+-- ---- The blocks of a key
+
+pub wrapped-next : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (c l : ℕ) →
+    wrapped_blocks R P S c (l + 1) ≡ wrapped_blocks R P S c l ++ f R P S c ((l + 1) % 2 ^ 32)
+unfolding wrapped_blocks
+wrapped-next R P S c l = let at : l + 1 ≡ suc l = omega in rw at refl
+
+-- Below 2 ^ 32 blocks, no number wraps.
+pub wrapped-short : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (c l : ℕ) → l < 2 ^ 32 → wrapped_blocks R P S c l ≡ blocks R P S c l
+unfolding wrapped_blocks blocks
+wrapped-short R P S c zero few = refl
+wrapped-short R P S c (suc l) few =
+    let same : suc l % 2 ^ 32 ≡ suc l = omega few in
+      λ i. wrapped-short R P S c l (omega few) i ++ f R P S c (same i)

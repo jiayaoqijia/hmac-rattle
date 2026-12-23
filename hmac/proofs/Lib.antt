@@ -1,0 +1,404 @@
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The answers to the goals that the default tactic leaves. `Pads` has the lemmas on the pads, from openssl-rattle.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Pads
+pub mod Tags
+
+from Prim.Native.Nat use ℕ, ◌+◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.hmac.crate.needs use
+    hmacs-check-returns-then-len-len-goal,
+    hmacs-check-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha224-new_from_slice-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha224-update_bytes-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha224-finalize-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha256-new_from_slice-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha256-update_bytes-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha256-finalize-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha384-new_from_slice-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha384-update_bytes-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha384-finalize-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512-new_from_slice-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512-update_bytes-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512-finalize-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512_224-new_from_slice-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512_224-update_bytes-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512_224-finalize-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512_256-new_from_slice-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512_256-update_bytes-returns-goal,
+    hmacs-impl-Mac-for-Hmac-Sha512_256-finalize-returns-goal,
+    pads-fill64-returns-goal,
+    pads-with_pad64-loop-i-init-goal,
+    pads-with_pad64-loop-i-preserved-goal,
+    pads-with_pad64-returns-goal,
+    pads-fill128-returns-goal,
+    pads-with_pad128-loop-i-init-goal,
+    pads-with_pad128-loop-i-preserved-goal,
+    pads-with_pad128-returns-goal
+from Rattle.hmac.crate.proofs.Pads use key0-long, key0-short, pad-done, pad-next, pad-none
+from Rattle.hmac.crate.proofs.Tags use text_eq-lengths, text_eq-of
+from Rattle.sha2.specs use after256, after512
+from Rattle.hmac.specs use
+    each_xor, filled, iv224, iv256, iv384, iv512, iv512_224, iv512_256, key0, sha224, sha256,
+    sha384, sha512, sha512_224, sha512_256
+from Rattle.hmac.specs.Fips use mac
+from native.List use drop-replicate, length, length-replicate, length-set, replicate, take
+from std.List use List, [], append-nil, append_assoc, ◌++◌
+from std.Bool use Bool, false, true
+from RattleGenerated.Prelude use ⊤
+from std.Logic use inl, inr, ◌↔◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (auto)
+
+pub pads-fill64-returns {𝓁} : pads-fill64-returns-goal {𝓁}
+pads-fill64-returns known =
+    grind only (known.split_at_mut.ensures.writes_back, known.split_at_mut.ensures.rest, known.end-value.0,
+      known.end-value.1.0, known.copy_from_slice.ensures.value, known.len.ensures.value,
+      drop-replicate {A = ℕ} (length known.args.key.now) 64 0)
+
+pub pads-with_pad64-loop-i-init {𝓁} : pads-with_pad64-loop-i-init-goal {𝓁}
+pads-with_pad64-loop-i-init known =
+    (omega, length-replicate 64 0, pad-none known.args.pad (replicate 64 0) known.args.k0.now)
+
+pub pads-with_pad64-loop-i-preserved {𝓁} : pads-with_pad64-loop-i-preserved-goal {𝓁}
+pads-with_pad64-loop-i-preserved known =
+    (omega (known.loop-i-test.is, known.i.is),
+      length-set known.loop-i.out known.loop-i.i _ ∙ known.loop-i.invariant.1,
+      rw known.i.is (pad-next known.args.pad known.loop-i.out known.args.k0.now known.loop-i.i
+        known.element-k0.value (omega (known.loop-i-test.is, known.loop-i.invariant.1)) known.element-k0.is
+        known.loop-i.invariant.2))
+
+pub pads-with_pad64-returns {𝓁} : pads-with_pad64-returns-goal {𝓁}
+pads-with_pad64-returns known =
+    pad-done known.args.pad known.loop-i.out known.args.k0.now known.loop-i.i
+      (omega (known.loop-i-test.is, known.loop-i.invariant.1)) (omega (known.loop-i-test.is, known.ranges.k0-length))
+      known.loop-i.invariant.2
+
+pub pads-fill128-returns {𝓁} : pads-fill128-returns-goal {𝓁}
+pads-fill128-returns known =
+    grind only (known.split_at_mut.ensures.writes_back, known.split_at_mut.ensures.rest, known.end-value.0,
+      known.end-value.1.0, known.copy_from_slice.ensures.value, known.len.ensures.value,
+      drop-replicate {A = ℕ} (length known.args.key.now) 128 0)
+
+pub pads-with_pad128-loop-i-init {𝓁} : pads-with_pad128-loop-i-init-goal {𝓁}
+pads-with_pad128-loop-i-init known =
+    (omega, length-replicate 128 0, pad-none known.args.pad (replicate 128 0) known.args.k0.now)
+
+pub pads-with_pad128-loop-i-preserved {𝓁} : pads-with_pad128-loop-i-preserved-goal {𝓁}
+pads-with_pad128-loop-i-preserved known =
+    (omega (known.loop-i-test.is, known.i.is),
+      length-set known.loop-i.out known.loop-i.i _ ∙ known.loop-i.invariant.1,
+      rw known.i.is (pad-next known.args.pad known.loop-i.out known.args.k0.now known.loop-i.i
+        known.element-k0.value (omega (known.loop-i-test.is, known.loop-i.invariant.1)) known.element-k0.is
+        known.loop-i.invariant.2))
+
+pub pads-with_pad128-returns {𝓁} : pads-with_pad128-returns-goal {𝓁}
+pads-with_pad128-returns known =
+    pad-done known.args.pad known.loop-i.out known.args.k0.now known.loop-i.i
+      (omega (known.loop-i-test.is, known.loop-i.invariant.1)) (omega (known.loop-i-test.is, known.ranges.k0-length))
+      known.loop-i.invariant.2
+
+-- ---- Comparing tags
+
+pub hmacs-check-returns-then-len-len {𝓁} : hmacs-check-returns-then-len-len-goal {𝓁}
+hmacs-check-returns-then-len-len known =
+    rw (text_eq-lengths known.args.tag.now known.args.expected.now
+          (λ same. known.if-len-len.is (known.len.ensures.value ∙ same ∙ sym known.len-2.ensures.value)))
+      refl
+
+pub hmacs-check-returns {𝓁} : hmacs-check-returns-goal {𝓁}
+hmacs-check-returns known =
+    let said = known.ct_eq.ensures.value in
+    let same : (known.ct_eq.result ≡ true) ↔ (known.args.expected.now ≡ known.args.tag.now) =
+      (λ t. ap (λ r. r.now) (said.0 t), λ e. said.1 (ap (λ n. record { now = n }) e)) in
+    rw (text_eq-of known.args.tag.now known.args.expected.now known.ct_eq.result same)
+      (grind_qf only (known.if-unwrap_u8-eq1.branch, known.unwrap_u8.ensures.value))
+
+
+-- ---- Hmac<Sha224>
+
+pub hmacs-impl-Mac-for-Hmac-Sha224-new_from_slice-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha224-new_from_slice-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha224-new_from_slice-returns known =
+    let key : List ℕ = known.args.key.now in
+    let k0 : known.if-len-le64.k0 ≡ key0 sha224 64 key =
+      elim known.if-len-le64.branch [
+        | inl way ↦
+          way.k0-is ∙ way.fill64-k0.ensures.value
+          ∙ sym (key0-short sha224 64 key (omega (way.if-len-le64.is, known.len.ensures.value)))
+        | inr way ↦
+          way.k0-is ∙ way.fill64-k0-else-len-le64.ensures.value
+          ∙ ap (filled 64) (way.digest.ensures.value.2 ∙ ap sha224 (way.digest.ensures.value.1))
+          ∙ sym (key0-long sha224 64 key (omega (way.if-len-le64.is, known.len.ensures.value)))
+      ] in
+    let inner : known.new_with_prefix-inner.result ≡ after256 iv224 (each_xor 54 (key0 sha224 64 key) ++ []) =
+      known.new_with_prefix-inner.ensures.value.2
+      ∙ ap (after256 iv224)
+          (known.new_with_prefix-inner.ensures.value.1 ∙ known.with_pad64.ensures.value ∙ ap (each_xor 54) k0
+          ∙ sym (append-nil _)) in
+    let outer : known.new_with_prefix-outer.result ≡ after256 iv224 (each_xor 92 (key0 sha224 64 key)) =
+      known.new_with_prefix-outer.ensures.value.2
+      ∙ ap (after256 iv224) (known.new_with_prefix-outer.ensures.value.1 ∙ known.with_pad64-2.ensures.value
+          ∙ ap (each_xor 92) k0) in
+      rw (inner, outer) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha224-update_bytes-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha224-update_bytes-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha224-update_bytes-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let start : List ℕ = each_xor 54 (key0 sha224 64 key) in
+    let inner : known.fields_of-self.inner ≡ after256 iv224 (start ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after256 iv224 (each_xor 92 (key0 sha224 64 key)) = ap (λ p. p.1) both in
+      known.end-self
+      ∙ rw (known.update_bytes.ensures.value _ inner, outer, append_assoc start text known.args.data.now) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha224-finalize-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha224-finalize-returns-goal {𝓁}
+unfolding mac
+hmacs-impl-Mac-for-Hmac-Sha224-finalize-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let k0 : List ℕ = key0 sha224 64 key in
+    let inner : known.fields_of-self.inner ≡ after256 iv224 (each_xor 54 k0 ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after256 iv224 (each_xor 92 k0) = ap (λ p. p.1) both in
+    let hashed : known.finalize.result ≡ sha224 (each_xor 54 k0 ++ text) = known.finalize.ensures.value _ inner in
+      known.new.ensures.value
+      ∙ known.finalize-2.ensures.value _ (known.update_bytes.ensures.value _ outer)
+      ∙ ap (λ i. sha224 (each_xor 92 k0 ++ i)) hashed
+
+-- ---- Hmac<Sha256>
+
+pub hmacs-impl-Mac-for-Hmac-Sha256-new_from_slice-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha256-new_from_slice-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha256-new_from_slice-returns known =
+    let key : List ℕ = known.args.key.now in
+    let k0 : known.if-len-le64.k0 ≡ key0 sha256 64 key =
+      elim known.if-len-le64.branch [
+        | inl way ↦
+          way.k0-is ∙ way.fill64-k0.ensures.value
+          ∙ sym (key0-short sha256 64 key (omega (way.if-len-le64.is, known.len.ensures.value)))
+        | inr way ↦
+          way.k0-is ∙ way.fill64-k0-else-len-le64.ensures.value
+          ∙ ap (filled 64) (way.digest.ensures.value.2 ∙ ap sha256 (way.digest.ensures.value.1))
+          ∙ sym (key0-long sha256 64 key (omega (way.if-len-le64.is, known.len.ensures.value)))
+      ] in
+    let inner : known.new_with_prefix-inner.result ≡ after256 iv256 (each_xor 54 (key0 sha256 64 key) ++ []) =
+      known.new_with_prefix-inner.ensures.value.2
+      ∙ ap (after256 iv256)
+          (known.new_with_prefix-inner.ensures.value.1 ∙ known.with_pad64.ensures.value ∙ ap (each_xor 54) k0
+          ∙ sym (append-nil _)) in
+    let outer : known.new_with_prefix-outer.result ≡ after256 iv256 (each_xor 92 (key0 sha256 64 key)) =
+      known.new_with_prefix-outer.ensures.value.2
+      ∙ ap (after256 iv256) (known.new_with_prefix-outer.ensures.value.1 ∙ known.with_pad64-2.ensures.value
+          ∙ ap (each_xor 92) k0) in
+      rw (inner, outer) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha256-update_bytes-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha256-update_bytes-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha256-update_bytes-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let start : List ℕ = each_xor 54 (key0 sha256 64 key) in
+    let inner : known.fields_of-self.inner ≡ after256 iv256 (start ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after256 iv256 (each_xor 92 (key0 sha256 64 key)) = ap (λ p. p.1) both in
+      known.end-self
+      ∙ rw (known.update_bytes.ensures.value _ inner, outer, append_assoc start text known.args.data.now) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha256-finalize-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha256-finalize-returns-goal {𝓁}
+unfolding mac
+hmacs-impl-Mac-for-Hmac-Sha256-finalize-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let k0 : List ℕ = key0 sha256 64 key in
+    let inner : known.fields_of-self.inner ≡ after256 iv256 (each_xor 54 k0 ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after256 iv256 (each_xor 92 k0) = ap (λ p. p.1) both in
+    let hashed : known.finalize.result ≡ sha256 (each_xor 54 k0 ++ text) = known.finalize.ensures.value _ inner in
+      known.new.ensures.value
+      ∙ known.finalize-2.ensures.value _ (known.update_bytes.ensures.value _ outer)
+      ∙ ap (λ i. sha256 (each_xor 92 k0 ++ i)) hashed
+
+-- ---- Hmac<Sha384>
+
+pub hmacs-impl-Mac-for-Hmac-Sha384-new_from_slice-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha384-new_from_slice-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha384-new_from_slice-returns known =
+    let key : List ℕ = known.args.key.now in
+    let k0 : known.if-len-le128.k0 ≡ key0 sha384 128 key =
+      elim known.if-len-le128.branch [
+        | inl way ↦
+          way.k0-is ∙ way.fill128-k0.ensures.value
+          ∙ sym (key0-short sha384 128 key (omega (way.if-len-le128.is, known.len.ensures.value)))
+        | inr way ↦
+          way.k0-is ∙ way.fill128-k0-else-len-le128.ensures.value
+          ∙ ap (filled 128) (way.digest.ensures.value.2 ∙ ap sha384 (way.digest.ensures.value.1))
+          ∙ sym (key0-long sha384 128 key (omega (way.if-len-le128.is, known.len.ensures.value)))
+      ] in
+    let inner : known.new_with_prefix-inner.result ≡ after512 iv384 (each_xor 54 (key0 sha384 128 key) ++ []) =
+      known.new_with_prefix-inner.ensures.value.2
+      ∙ ap (after512 iv384)
+          (known.new_with_prefix-inner.ensures.value.1 ∙ known.with_pad128.ensures.value ∙ ap (each_xor 54) k0
+          ∙ sym (append-nil _)) in
+    let outer : known.new_with_prefix-outer.result ≡ after512 iv384 (each_xor 92 (key0 sha384 128 key)) =
+      known.new_with_prefix-outer.ensures.value.2
+      ∙ ap (after512 iv384) (known.new_with_prefix-outer.ensures.value.1 ∙ known.with_pad128-2.ensures.value
+          ∙ ap (each_xor 92) k0) in
+      rw (inner, outer) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha384-update_bytes-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha384-update_bytes-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha384-update_bytes-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let start : List ℕ = each_xor 54 (key0 sha384 128 key) in
+    let inner : known.fields_of-self.inner ≡ after512 iv384 (start ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after512 iv384 (each_xor 92 (key0 sha384 128 key)) = ap (λ p. p.1) both in
+      known.end-self
+      ∙ rw (known.update_bytes.ensures.value _ inner, outer, append_assoc start text known.args.data.now) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha384-finalize-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha384-finalize-returns-goal {𝓁}
+unfolding mac
+hmacs-impl-Mac-for-Hmac-Sha384-finalize-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let k0 : List ℕ = key0 sha384 128 key in
+    let inner : known.fields_of-self.inner ≡ after512 iv384 (each_xor 54 k0 ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after512 iv384 (each_xor 92 k0) = ap (λ p. p.1) both in
+    let hashed : known.finalize.result ≡ sha384 (each_xor 54 k0 ++ text) = known.finalize.ensures.value _ inner in
+      known.new.ensures.value
+      ∙ known.finalize-2.ensures.value _ (known.update_bytes.ensures.value _ outer)
+      ∙ ap (λ i. sha384 (each_xor 92 k0 ++ i)) hashed
+
+-- ---- Hmac<Sha512>
+
+pub hmacs-impl-Mac-for-Hmac-Sha512-new_from_slice-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512-new_from_slice-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha512-new_from_slice-returns known =
+    let key : List ℕ = known.args.key.now in
+    let k0 : known.if-len-le128.k0 ≡ key0 sha512 128 key =
+      elim known.if-len-le128.branch [
+        | inl way ↦
+          way.k0-is ∙ way.fill128-k0.ensures.value
+          ∙ sym (key0-short sha512 128 key (omega (way.if-len-le128.is, known.len.ensures.value)))
+        | inr way ↦
+          way.k0-is ∙ way.fill128-k0-else-len-le128.ensures.value
+          ∙ ap (filled 128) (way.digest.ensures.value.2 ∙ ap sha512 (way.digest.ensures.value.1))
+          ∙ sym (key0-long sha512 128 key (omega (way.if-len-le128.is, known.len.ensures.value)))
+      ] in
+    let inner : known.new_with_prefix-inner.result ≡ after512 iv512 (each_xor 54 (key0 sha512 128 key) ++ []) =
+      known.new_with_prefix-inner.ensures.value.2
+      ∙ ap (after512 iv512)
+          (known.new_with_prefix-inner.ensures.value.1 ∙ known.with_pad128.ensures.value ∙ ap (each_xor 54) k0
+          ∙ sym (append-nil _)) in
+    let outer : known.new_with_prefix-outer.result ≡ after512 iv512 (each_xor 92 (key0 sha512 128 key)) =
+      known.new_with_prefix-outer.ensures.value.2
+      ∙ ap (after512 iv512) (known.new_with_prefix-outer.ensures.value.1 ∙ known.with_pad128-2.ensures.value
+          ∙ ap (each_xor 92) k0) in
+      rw (inner, outer) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha512-update_bytes-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512-update_bytes-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha512-update_bytes-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let start : List ℕ = each_xor 54 (key0 sha512 128 key) in
+    let inner : known.fields_of-self.inner ≡ after512 iv512 (start ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after512 iv512 (each_xor 92 (key0 sha512 128 key)) = ap (λ p. p.1) both in
+      known.end-self
+      ∙ rw (known.update_bytes.ensures.value _ inner, outer, append_assoc start text known.args.data.now) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha512-finalize-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512-finalize-returns-goal {𝓁}
+unfolding mac
+hmacs-impl-Mac-for-Hmac-Sha512-finalize-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let k0 : List ℕ = key0 sha512 128 key in
+    let inner : known.fields_of-self.inner ≡ after512 iv512 (each_xor 54 k0 ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after512 iv512 (each_xor 92 k0) = ap (λ p. p.1) both in
+    let hashed : known.finalize.result ≡ sha512 (each_xor 54 k0 ++ text) = known.finalize.ensures.value _ inner in
+      known.new.ensures.value
+      ∙ known.finalize-2.ensures.value _ (known.update_bytes.ensures.value _ outer)
+      ∙ ap (λ i. sha512 (each_xor 92 k0 ++ i)) hashed
+
+-- ---- Hmac<Sha512_224>
+
+pub hmacs-impl-Mac-for-Hmac-Sha512_224-new_from_slice-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512_224-new_from_slice-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha512_224-new_from_slice-returns known =
+    let key : List ℕ = known.args.key.now in
+    let k0 : known.if-len-le128.k0 ≡ key0 sha512_224 128 key =
+      elim known.if-len-le128.branch [
+        | inl way ↦
+          way.k0-is ∙ way.fill128-k0.ensures.value
+          ∙ sym (key0-short sha512_224 128 key (omega (way.if-len-le128.is, known.len.ensures.value)))
+        | inr way ↦
+          way.k0-is ∙ way.fill128-k0-else-len-le128.ensures.value
+          ∙ ap (filled 128) (way.digest.ensures.value.2 ∙ ap sha512_224 (way.digest.ensures.value.1))
+          ∙ sym (key0-long sha512_224 128 key (omega (way.if-len-le128.is, known.len.ensures.value)))
+      ] in
+    let inner : known.new_with_prefix-inner.result ≡ after512 iv512_224 (each_xor 54 (key0 sha512_224 128 key) ++ []) =
+      known.new_with_prefix-inner.ensures.value.2
+      ∙ ap (after512 iv512_224)
+          (known.new_with_prefix-inner.ensures.value.1 ∙ known.with_pad128.ensures.value ∙ ap (each_xor 54) k0
+          ∙ sym (append-nil _)) in
+    let outer : known.new_with_prefix-outer.result ≡ after512 iv512_224 (each_xor 92 (key0 sha512_224 128 key)) =
+      known.new_with_prefix-outer.ensures.value.2
+      ∙ ap (after512 iv512_224) (known.new_with_prefix-outer.ensures.value.1 ∙ known.with_pad128-2.ensures.value
+          ∙ ap (each_xor 92) k0) in
+      rw (inner, outer) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha512_224-update_bytes-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512_224-update_bytes-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha512_224-update_bytes-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let start : List ℕ = each_xor 54 (key0 sha512_224 128 key) in
+    let inner : known.fields_of-self.inner ≡ after512 iv512_224 (start ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after512 iv512_224 (each_xor 92 (key0 sha512_224 128 key)) = ap (λ p. p.1) both in
+      known.end-self
+      ∙ rw (known.update_bytes.ensures.value _ inner, outer, append_assoc start text known.args.data.now) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha512_224-finalize-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512_224-finalize-returns-goal {𝓁}
+unfolding mac
+hmacs-impl-Mac-for-Hmac-Sha512_224-finalize-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let k0 : List ℕ = key0 sha512_224 128 key in
+    let inner : known.fields_of-self.inner ≡ after512 iv512_224 (each_xor 54 k0 ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after512 iv512_224 (each_xor 92 k0) = ap (λ p. p.1) both in
+    let hashed : known.finalize.result ≡ sha512_224 (each_xor 54 k0 ++ text) = known.finalize.ensures.value _ inner in
+      known.new.ensures.value
+      ∙ known.finalize-2.ensures.value _ (known.update_bytes.ensures.value _ outer)
+      ∙ ap (λ i. sha512_224 (each_xor 92 k0 ++ i)) hashed
+
+-- ---- Hmac<Sha512_256>
+
+pub hmacs-impl-Mac-for-Hmac-Sha512_256-new_from_slice-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512_256-new_from_slice-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha512_256-new_from_slice-returns known =
+    let key : List ℕ = known.args.key.now in
+    let k0 : known.if-len-le128.k0 ≡ key0 sha512_256 128 key =
+      elim known.if-len-le128.branch [
+        | inl way ↦
+          way.k0-is ∙ way.fill128-k0.ensures.value
+          ∙ sym (key0-short sha512_256 128 key (omega (way.if-len-le128.is, known.len.ensures.value)))
+        | inr way ↦
+          way.k0-is ∙ way.fill128-k0-else-len-le128.ensures.value
+          ∙ ap (filled 128) (way.digest.ensures.value.2 ∙ ap sha512_256 (way.digest.ensures.value.1))
+          ∙ sym (key0-long sha512_256 128 key (omega (way.if-len-le128.is, known.len.ensures.value)))
+      ] in
+    let inner : known.new_with_prefix-inner.result ≡ after512 iv512_256 (each_xor 54 (key0 sha512_256 128 key) ++ []) =
+      known.new_with_prefix-inner.ensures.value.2
+      ∙ ap (after512 iv512_256)
+          (known.new_with_prefix-inner.ensures.value.1 ∙ known.with_pad128.ensures.value ∙ ap (each_xor 54) k0
+          ∙ sym (append-nil _)) in
+    let outer : known.new_with_prefix-outer.result ≡ after512 iv512_256 (each_xor 92 (key0 sha512_256 128 key)) =
+      known.new_with_prefix-outer.ensures.value.2
+      ∙ ap (after512 iv512_256) (known.new_with_prefix-outer.ensures.value.1 ∙ known.with_pad128-2.ensures.value
+          ∙ ap (each_xor 92) k0) in
+      rw (inner, outer) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha512_256-update_bytes-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512_256-update_bytes-returns-goal {𝓁}
+hmacs-impl-Mac-for-Hmac-Sha512_256-update_bytes-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let start : List ℕ = each_xor 54 (key0 sha512_256 128 key) in
+    let inner : known.fields_of-self.inner ≡ after512 iv512_256 (start ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after512 iv512_256 (each_xor 92 (key0 sha512_256 128 key)) = ap (λ p. p.1) both in
+      known.end-self
+      ∙ rw (known.update_bytes.ensures.value _ inner, outer, append_assoc start text known.args.data.now) refl
+
+pub hmacs-impl-Mac-for-Hmac-Sha512_256-finalize-returns {𝓁} : hmacs-impl-Mac-for-Hmac-Sha512_256-finalize-returns-goal {𝓁}
+unfolding mac
+hmacs-impl-Mac-for-Hmac-Sha512_256-finalize-returns known key text keyed =
+    let both = sym known.fields_of-self.is ∙ keyed in
+    let k0 : List ℕ = key0 sha512_256 128 key in
+    let inner : known.fields_of-self.inner ≡ after512 iv512_256 (each_xor 54 k0 ++ text) = ap (λ p. p.0) both in
+    let outer : known.fields_of-self.outer ≡ after512 iv512_256 (each_xor 92 k0) = ap (λ p. p.1) both in
+    let hashed : known.finalize.result ≡ sha512_256 (each_xor 54 k0 ++ text) = known.finalize.ensures.value _ inner in
+      known.new.ensures.value
+      ∙ known.finalize-2.ensures.value _ (known.update_bytes.ensures.value _ outer)
+      ∙ ap (λ i. sha512_256 (each_xor 92 k0 ++ i)) hashed

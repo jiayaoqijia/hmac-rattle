@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.subtle.crate.given use eq-all_equal-given, select-impl-ConditionallySelectable-for-T-N-conditional_select-given
+from RattleGenerated.Prelude use cond, drop, length, take, ℕ, ◌++◌, ◌-◌, ◌↔◌, ◌≡◌, ◌≤◌
+
+abbrev pub eq-all_equal {𝓁} : (g : _) → eq-all_equal-given {𝓁, _} g
+eq-all_equal g = record {
+  loop-i = λ now. (now.i ≤ now.len) × (now.len ≡ length now.left.now) × (now.len ≡ length now.right.now) × (now.x ≤ 1)
+    × ((now.x ≡ 1) ↔ (take now.i now.left.now ≡ take now.i now.right.now));
+  loop-i-measure = λ now. now.len - now.i;
+}
+
+abbrev pub select-impl-ConditionallySelectable-for-T-N-conditional_select {𝓁} :
+    (g : _) → select-impl-ConditionallySelectable-for-T-N-conditional_select-given {𝓁, _} g
+select-impl-ConditionallySelectable-for-T-N-conditional_select g = record {
+  loop-i = λ now. (now.i ≤ length now.a.now) × (length now.b.now ≡ length now.a.now)
+    × (now.output ≡ take now.i (cond now.choice now.b.now now.a.now) ++ drop now.i now.a.now);
+  loop-i-measure = λ now. length now.a - now.i;
+}

@@ -1,0 +1,12 @@
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- `Fips` is the standard. `State` says what a MAC is after a key and a text. The contracts for callers mention
+-- nothing else, and the digests of the copied package `sha2`.
+
+pub mod Fips
+pub mod State
+pub from Fips use *
+pub from State use *
+pub from Rattle.sha2.specs use
+    iv224, iv256, iv384, iv512, iv512_224, iv512_256, sha224, sha256, sha384, sha512, sha512_224, sha512_256

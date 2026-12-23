@@ -1,0 +1,26 @@
+-- Copyright 2026 The sha2-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What each loop keeps, and why it ends.
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌≤◌
+from Rattle.sha2.crate.given use block_api-compress256-given, block_api-compress512-given
+from Rattle.sha2.specs.State use compress_all256, compress_all512
+from native.List use length, take
+from std.Path use ◌≡◌
+
+abbrev pub block_api-compress256 {𝓁} : block_api-compress256-given {𝓁, _}
+block_api-compress256 = record {
+  loop-i = λ now.
+    (now.i ≤ length now.blocks.now) × (now.state.old ≡ compress_all256 now.args.state.old (take now.i now.blocks.now));
+  loop-i-measure = λ now. length now.blocks - now.i;
+}
+
+abbrev pub block_api-compress512 {𝓁} : block_api-compress512-given {𝓁, _}
+block_api-compress512 = record {
+  loop-i = λ now.
+    (now.i ≤ length now.blocks.now) × (now.state.old ≡ compress_all512 now.args.state.old (take now.i now.blocks.now));
+  loop-i-measure = λ now. length now.blocks - now.i;
+}

@@ -1,0 +1,218 @@
+-- Copyright 2026 The sha2-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The answers to the goals that the default tactic leaves. The lemmas that they cite are beside this file.
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Messages
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.sha2.crate.needs use
+    block_api-compress256-loop-i-init-goal,
+    block_api-compress256-loop-i-preserved-goal,
+    block_api-compress256-returns-goal,
+    block_api-compress512-loop-i-init-goal,
+    block_api-compress512-loop-i-preserved-goal,
+    block_api-compress512-returns-goal,
+    hashers256-impl-Digest-for-Sha224-new-returns-goal,
+    hashers256-impl-Digest-for-Sha224-update_bytes-returns-goal,
+    hashers256-impl-Digest-for-Sha256-new-returns-goal,
+    hashers256-impl-Digest-for-Sha256-update_bytes-returns-goal,
+    hashers256-impl-Sha224-closed-returns-goal,
+    hashers256-impl-Sha256-closed-returns-goal,
+    hashers512-impl-Digest-for-Sha384-new-returns-goal,
+    hashers512-impl-Digest-for-Sha384-update_bytes-returns-goal,
+    hashers512-impl-Digest-for-Sha512-new-returns-goal,
+    hashers512-impl-Digest-for-Sha512-update_bytes-returns-goal,
+    hashers512-impl-Digest-for-Sha512_224-new-returns-goal,
+    hashers512-impl-Digest-for-Sha512_224-update_bytes-returns-goal,
+    hashers512-impl-Digest-for-Sha512_256-new-returns-goal,
+    hashers512-impl-Digest-for-Sha512_256-update_bytes-returns-goal,
+    hashers512-impl-Sha384-closed-returns-goal,
+    hashers512-impl-Sha512-closed-returns-goal,
+    hashers512-impl-Sha512_224-closed-returns-goal,
+    hashers512-impl-Sha512_256-closed-returns-goal
+from Rattle.sha2.crate.proofs.Messages use
+    all-next256, all-next512, holds256, holds512, is-after256, is-after512, one-block256, one-block512
+use Rattle.sha256.specs.Fips as small
+use Rattle.sha512.specs.Fips as large
+from Rattle.sha256.specs.Fips use iv224, iv256
+from Rattle.sha512.specs.Fips use iv384, iv512, iv512_224, iv512_256
+from Rattle.sha2.specs.State use compress_all256, compress_all512
+from native.List use length, take, take_of_length-le
+from std.List use List, [], ◌++◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (auto)
+
+pub block_api-compress256-loop-i-init {𝓁} : block_api-compress256-loop-i-init-goal {𝓁}
+unfolding compress_all256
+block_api-compress256-loop-i-init known = (omega, refl)
+
+pub block_api-compress256-loop-i-preserved {𝓁} : block_api-compress256-loop-i-preserved-goal {𝓁}
+block_api-compress256-loop-i-preserved known =
+    (omega (known.loop-i-test.is, known.len.ensures.value, known.i.is),
+      rw known.i.is
+        (known.sha256_block_data_order.ensures.value
+        ∙ one-block256 known.loop-i.state known.element-blocks.value known.ranges-blocks.value-length
+        ∙ ap (λ h. small.compress h known.element-blocks.value) known.loop-i.invariant.1
+        ∙ all-next256 known.args.state.old known.element-blocks.value known.args.blocks.now known.loop-i.i
+            known.element-blocks.is))
+
+pub block_api-compress256-returns {𝓁} : block_api-compress256-returns-goal {𝓁}
+block_api-compress256-returns known =
+    let all : length known.args.blocks.now ≤ known.loop-i.i = omega (known.loop-i-test.is, known.len.ensures.value) in
+    known.end-state ∙ known.loop-i.invariant.1
+    ∙ ap (compress_all256 known.args.state.old) (take_of_length-le known.args.blocks.now all)
+
+pub block_api-compress512-loop-i-init {𝓁} : block_api-compress512-loop-i-init-goal {𝓁}
+unfolding compress_all512
+block_api-compress512-loop-i-init known = (omega, refl)
+
+pub block_api-compress512-loop-i-preserved {𝓁} : block_api-compress512-loop-i-preserved-goal {𝓁}
+block_api-compress512-loop-i-preserved known =
+    (omega (known.loop-i-test.is, known.len.ensures.value, known.i.is),
+      rw known.i.is
+        (known.sha512_block_data_order.ensures.value
+        ∙ one-block512 known.loop-i.state known.element-blocks.value known.ranges-blocks.value-length
+        ∙ ap (λ h. large.compress h known.element-blocks.value) known.loop-i.invariant.1
+        ∙ all-next512 known.args.state.old known.element-blocks.value known.args.blocks.now known.loop-i.i
+            known.element-blocks.is))
+
+pub block_api-compress512-returns {𝓁} : block_api-compress512-returns-goal {𝓁}
+block_api-compress512-returns known =
+    let all : length known.args.blocks.now ≤ known.loop-i.i = omega (known.loop-i-test.is, known.len.ensures.value) in
+    known.end-state ∙ known.loop-i.invariant.1
+    ∙ ap (compress_all512 known.args.state.old) (take_of_length-le known.args.blocks.now all)
+
+-- ---- Sha224
+
+pub hashers256-impl-Digest-for-Sha224-new-returns {𝓁} : hashers256-impl-Digest-for-Sha224-new-returns-goal {𝓁}
+hashers256-impl-Digest-for-Sha224-new-returns known =
+    let c = known.SHA224_Init.result in is-after256 iv224 [] c.h c.«data» c.num c.len known.SHA224_Init.ensures.value
+
+pub hashers256-impl-Digest-for-Sha224-update_bytes-returns {𝓁} : hashers256-impl-Digest-for-Sha224-update_bytes-returns-goal {𝓁}
+hashers256-impl-Digest-for-Sha224-update_bytes-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let c2 = known.borrow-SHA256_Update.new in
+    known.end-self
+    ∙ is-after256 iv224 (message ++ known.args.bytes.now) c2.h c2.«data» c2.num c2.len
+        (known.SHA256_Update.ensures.value iv224 message
+          (holds256 iv224 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it)))
+
+pub hashers256-impl-Sha224-closed-returns {𝓁} : hashers256-impl-Sha224-closed-returns-goal {𝓁}
+hashers256-impl-Sha224-closed-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let held = holds256 iv224 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it) in
+    known.copy_from_slice.ensures.value ∙ known.split_at.ensures.front
+    ∙ ap (take 28) (known.SHA256_Final-whole.ensures.value iv224 message held)
+
+-- ---- Sha256
+
+pub hashers256-impl-Digest-for-Sha256-new-returns {𝓁} : hashers256-impl-Digest-for-Sha256-new-returns-goal {𝓁}
+hashers256-impl-Digest-for-Sha256-new-returns known =
+    let c = known.SHA256_Init.result in is-after256 iv256 [] c.h c.«data» c.num c.len known.SHA256_Init.ensures.value
+
+pub hashers256-impl-Digest-for-Sha256-update_bytes-returns {𝓁} : hashers256-impl-Digest-for-Sha256-update_bytes-returns-goal {𝓁}
+hashers256-impl-Digest-for-Sha256-update_bytes-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let c2 = known.borrow-SHA256_Update.new in
+    known.end-self
+    ∙ is-after256 iv256 (message ++ known.args.bytes.now) c2.h c2.«data» c2.num c2.len
+        (known.SHA256_Update.ensures.value iv256 message
+          (holds256 iv256 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it)))
+
+pub hashers256-impl-Sha256-closed-returns {𝓁} : hashers256-impl-Sha256-closed-returns-goal {𝓁}
+hashers256-impl-Sha256-closed-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let held = holds256 iv256 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it) in
+    known.SHA256_Final.ensures.value iv256 message held
+
+-- ---- Sha384
+
+pub hashers512-impl-Digest-for-Sha384-new-returns {𝓁} : hashers512-impl-Digest-for-Sha384-new-returns-goal {𝓁}
+hashers512-impl-Digest-for-Sha384-new-returns known =
+    let c = known.SHA384_Init.result in is-after512 iv384 [] c.h c.«data» c.num c.len known.SHA384_Init.ensures.value
+
+pub hashers512-impl-Digest-for-Sha384-update_bytes-returns {𝓁} : hashers512-impl-Digest-for-Sha384-update_bytes-returns-goal {𝓁}
+hashers512-impl-Digest-for-Sha384-update_bytes-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let c2 = known.borrow-SHA512_Update.new in
+    known.end-self
+    ∙ is-after512 iv384 (message ++ known.args.bytes.now) c2.h c2.«data» c2.num c2.len
+        (known.SHA512_Update.ensures.value iv384 message
+          (holds512 iv384 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it)))
+
+pub hashers512-impl-Sha384-closed-returns {𝓁} : hashers512-impl-Sha384-closed-returns-goal {𝓁}
+hashers512-impl-Sha384-closed-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let held = holds512 iv384 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it) in
+    known.copy_from_slice.ensures.value ∙ known.split_at.ensures.front
+    ∙ ap (take 48) (known.SHA512_Final-whole.ensures.value iv384 message held)
+
+-- ---- Sha512
+
+pub hashers512-impl-Digest-for-Sha512-new-returns {𝓁} : hashers512-impl-Digest-for-Sha512-new-returns-goal {𝓁}
+hashers512-impl-Digest-for-Sha512-new-returns known =
+    let c = known.SHA512_Init.result in is-after512 iv512 [] c.h c.«data» c.num c.len known.SHA512_Init.ensures.value
+
+pub hashers512-impl-Digest-for-Sha512-update_bytes-returns {𝓁} : hashers512-impl-Digest-for-Sha512-update_bytes-returns-goal {𝓁}
+hashers512-impl-Digest-for-Sha512-update_bytes-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let c2 = known.borrow-SHA512_Update.new in
+    known.end-self
+    ∙ is-after512 iv512 (message ++ known.args.bytes.now) c2.h c2.«data» c2.num c2.len
+        (known.SHA512_Update.ensures.value iv512 message
+          (holds512 iv512 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it)))
+
+pub hashers512-impl-Sha512-closed-returns {𝓁} : hashers512-impl-Sha512-closed-returns-goal {𝓁}
+hashers512-impl-Sha512-closed-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let held = holds512 iv512 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it) in
+    known.SHA512_Final.ensures.value iv512 message held
+
+-- ---- Sha512_224
+
+pub hashers512-impl-Digest-for-Sha512_224-new-returns {𝓁} : hashers512-impl-Digest-for-Sha512_224-new-returns-goal {𝓁}
+hashers512-impl-Digest-for-Sha512_224-new-returns known =
+    let c = known.sha512_224_init.result in is-after512 iv512_224 [] c.h c.«data» c.num c.len known.sha512_224_init.ensures.value
+
+pub hashers512-impl-Digest-for-Sha512_224-update_bytes-returns {𝓁} : hashers512-impl-Digest-for-Sha512_224-update_bytes-returns-goal {𝓁}
+hashers512-impl-Digest-for-Sha512_224-update_bytes-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let c2 = known.borrow-SHA512_Update.new in
+    known.end-self
+    ∙ is-after512 iv512_224 (message ++ known.args.bytes.now) c2.h c2.«data» c2.num c2.len
+        (known.SHA512_Update.ensures.value iv512_224 message
+          (holds512 iv512_224 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it)))
+
+pub hashers512-impl-Sha512_224-closed-returns {𝓁} : hashers512-impl-Sha512_224-closed-returns-goal {𝓁}
+hashers512-impl-Sha512_224-closed-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let held = holds512 iv512_224 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it) in
+    known.copy_from_slice.ensures.value ∙ known.split_at.ensures.front
+    ∙ ap (take 28) (known.SHA512_Final-whole.ensures.value iv512_224 message held)
+
+-- ---- Sha512_256
+
+pub hashers512-impl-Digest-for-Sha512_256-new-returns {𝓁} : hashers512-impl-Digest-for-Sha512_256-new-returns-goal {𝓁}
+hashers512-impl-Digest-for-Sha512_256-new-returns known =
+    let c = known.sha512_256_init.result in is-after512 iv512_256 [] c.h c.«data» c.num c.len known.sha512_256_init.ensures.value
+
+pub hashers512-impl-Digest-for-Sha512_256-update_bytes-returns {𝓁} : hashers512-impl-Digest-for-Sha512_256-update_bytes-returns-goal {𝓁}
+hashers512-impl-Digest-for-Sha512_256-update_bytes-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let c2 = known.borrow-SHA512_Update.new in
+    known.end-self
+    ∙ is-after512 iv512_256 (message ++ known.args.bytes.now) c2.h c2.«data» c2.num c2.len
+        (known.SHA512_Update.ensures.value iv512_256 message
+          (holds512 iv512_256 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it)))
+
+pub hashers512-impl-Sha512_256-closed-returns {𝓁} : hashers512-impl-Sha512_256-closed-returns-goal {𝓁}
+hashers512-impl-Sha512_256-closed-returns known message got_it =
+    let c = known.fields_of-self.ctx in
+    let held = holds512 iv512_256 message c.h c.«data» c.num c.len (sym known.fields_of-self.is ∙ got_it) in
+    known.copy_from_slice.ensures.value ∙ known.split_at.ensures.front
+    ∙ ap (take 32) (known.SHA512_Final-whole.ensures.value iv512_256 message held)

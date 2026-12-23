@@ -1,0 +1,10 @@
+-- Copyright 2026 The sha2-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What the contracts for callers mention: the six digests of FIPS 180-4, from the copied packages `sha256` and
+-- `sha512`, and `State`, what a hasher is after a message.
+
+pub mod State
+pub from State use *
+pub from Rattle.sha256.specs.Fips use iv224, iv256, sha224, sha256
+pub from Rattle.sha512.specs.Fips use iv384, iv512, iv512_224, iv512_256, sha384, sha512, sha512_224, sha512_256

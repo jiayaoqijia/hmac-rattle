@@ -1,0 +1,27 @@
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What the contracts see of a MAC: the inner hasher, which has got the key's inner pad and the text so far, and the
+-- outer one, which has got the outer pad. The hashers are those of the copied package `sha2`.
+
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from Rattle.hmac.specs.Fips use each_xor, key0
+from Rattle.sha2.specs.State use Hasher, after256, after512
+from native.Bool use leb, ltb
+from Rattle.core.specs.Traits.Cmp use text_eq
+from native.List use length, take
+from std.Bool use Bool, cond, false, true, ◌&&◌
+from std.List use List, ◌++◌
+
+-- The MAC with the hash `H` that starts at `iv` and has blocks of `B` bytes, after the key `key` and the text `text`
+abbrev pub keyed256 : (iv : List ℕ) (H : List ℕ → List ℕ) (B : ℕ) (key text : List ℕ) → Hasher × Hasher
+keyed256 iv H B key text =
+    (after256 iv (each_xor 0x36 (key0 H B key) ++ text), after256 iv (each_xor 0x5c (key0 H B key)))
+
+abbrev pub keyed512 : (iv : List ℕ) (H : List ℕ → List ℕ) (B : ℕ) (key text : List ℕ) → Hasher × Hasher
+keyed512 iv H B key text =
+    (after512 iv (each_xor 0x36 (key0 H B key) ++ text), after512 iv (each_xor 0x5c (key0 H B key)))
+
+-- What `verify_truncated_left` accepts: a tag of 1 to `size` bytes that starts the right one, `right`
+abbrev pub accepts_left : (size : ℕ) (tag right : List ℕ) → Bool
+accepts_left size tag right = ltb 0 (length tag) && (leb (length tag) size && text_eq tag (take (length tag) right))

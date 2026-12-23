@@ -1,0 +1,117 @@
+// Copyright 2026 The subtle-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `Choice`: a byte that is 0 or 1. Contracts see it as a `Bool`.
+
+use std::marker::Model;
+use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not};
+
+/// A choice, held as a byte that is 0 or 1. Its operators don't short-circuit.
+#[derive(Clone, Copy)]
+pub struct Choice {
+    value: u8,
+    ghost bit: { value ≤ 1 },
+}
+
+impl Model for Choice {
+    ghost Value = { Bool };
+    ghost Choice = { λ value. eqb value 1 };
+}
+
+impl Choice {
+    /// The byte: 1 for true and 0 for false.
+    #[inline]
+    pub fn unwrap_u8(&self) -> u8
+        ensures { result ≡ cond self.now 1 0 }
+    {
+        self.value
+    }
+}
+
+impl From<u8> for Choice {
+    ghost from_gives = { λ input it. it ≡ eqb (input % 2) 1 };
+
+    /// The lowest bit of `input`. The crate keeps the whole byte, and checks only in debug builds that it is 0 or 1.
+    /// As in the crate, the byte goes through `black_box`, so that the optimizer can't see which it is and branch on
+    /// it. That is a hint to the compiler, and proves nothing about the machine code.
+    #[inline]
+    fn from(input: u8) -> Choice {
+        Choice { value: core::hint::black_box(input) & 1 }
+    }
+}
+
+impl From<Choice> for bool {
+    ghost from_gives = { λ source it. it ≡ source };
+
+    #[inline]
+    fn from(source: Choice) -> bool {
+        source.value != 0
+    }
+}
+
+impl BitAnd for Choice {
+    type Output = Choice;
+    ghost gives = { λ a b it. it ≡ (a && b) };
+
+    #[inline]
+    fn bitand(self, rhs: Choice) -> Choice {
+        Choice { value: self.value & rhs.value }
+    }
+}
+
+impl BitAndAssign for Choice {
+    ghost gives = { λ a b it. it ≡ (a && b) };
+
+    #[inline]
+    fn bitand_assign(&mut self, rhs: Choice) {
+        *self = *self & rhs;
+    }
+}
+
+impl BitOr for Choice {
+    type Output = Choice;
+    ghost gives = { λ a b it. it ≡ (a || b) };
+
+    #[inline]
+    fn bitor(self, rhs: Choice) -> Choice {
+        Choice { value: self.value | rhs.value }
+    }
+}
+
+impl BitOrAssign for Choice {
+    ghost gives = { λ a b it. it ≡ (a || b) };
+
+    #[inline]
+    fn bitor_assign(&mut self, rhs: Choice) {
+        *self = *self | rhs;
+    }
+}
+
+impl BitXor for Choice {
+    type Output = Choice;
+    ghost gives = { λ a b it. it ≡ specs.differ a b };
+
+    #[inline]
+    fn bitxor(self, rhs: Choice) -> Choice {
+        Choice { value: self.value ^ rhs.value }
+    }
+}
+
+impl BitXorAssign for Choice {
+    ghost gives = { λ a b it. it ≡ specs.differ a b };
+
+    #[inline]
+    fn bitxor_assign(&mut self, rhs: Choice) {
+        *self = *self ^ rhs;
+    }
+}
+
+impl Not for Choice {
+    type Output = Choice;
+    ghost gives = { λ a it. it ≡ not a };
+
+    #[inline]
+    fn not(self) -> Choice {
+        Choice { value: 1 & !self.value }
+    }
+}

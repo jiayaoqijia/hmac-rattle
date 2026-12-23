@@ -1,0 +1,70 @@
+// Copyright 2026 The hmac-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Signs messages with HMAC-SHA-256, checks tags with HMAC-SHA-512 and derives a key with PBKDF2, and proves of what.
+
+#![targets("x86_64-linux")]
+
+use hmac::{Hmac, Mac};
+use pbkdf2::pbkdf2_hmac_array;
+use sha2::{Sha256, Sha512};
+
+ghost { from Rattle.hmac.specs use hmac, sha256, sha512 };
+ghost { from Rattle.core.specs.Traits.Cmp use text_eq };
+ghost { from Rattle.pbkdf2.specs use pbkdf2, prf_of };
+
+/// The tag of a message that comes in two parts, a header and a body, with HMAC-SHA-256.
+#[total]
+pub fn sign(key: &[u8], header: &[u8], body: &[u8]) -> [u8; 32]
+    ensures { result ≡ hmac sha256 64 key.now (header.now ++ body.now) }
+{
+    let mut mac = Hmac::<Sha256>::new_from_slice(key).unwrap();
+    mac.update(header);
+    mac.update(body);
+    mac.finalize().into_bytes()
+}
+
+/// Whether `tag` is the tag of `message` with HMAC-SHA-512. The bytes are compared with no branch on them.
+#[total]
+pub fn check(key: &[u8], message: &[u8], tag: &[u8]) -> bool
+    ensures { result ≡ text_eq tag.now (hmac sha512 128 key.now message.now) }
+{
+    let mac = Hmac::<Sha512>::new_from_slice(key).unwrap();
+    mac.chain_update(message).verify_slice(tag).is_ok()
+}
+
+/// A key of 32 bytes for a password and a salt, with PBKDF2 and HMAC-SHA-256 in 4,096 rounds.
+#[total]
+pub fn key_of(password: &[u8], salt: &[u8]) -> [u8; 32]
+    ensures { result ≡ pbkdf2 (prf_of sha256 64) 32 password.now salt.now 4096 32 }
+{
+    pbkdf2_hmac_array::<Sha256, 32>(password, salt, 4096)
+}
+
+/// Prints bytes in hexadecimal.
+#[unconfined]
+fn show(what: &str, bytes: &[u8]) {
+    print!("{}: ", what);
+    for byte in bytes {
+        print!("{:02x}", byte);
+    }
+    println!();
+}
+
+#[unconfined]
+fn main() {
+    let tag = sign(b"key", b"The quick brown fox ", b"jumps over the lazy dog");
+    show("HMAC-SHA-256 of the quick brown fox", &tag);
+    let mut mac = Hmac::<Sha512>::new_from_slice(b"key").unwrap();
+    mac.update(b"message");
+    let right = mac.finalize().into_bytes();
+    show("HMAC-SHA-512 of message", &right);
+    let mut wrong = right;
+    wrong[0] ^= 1;
+    println!("right tag accepted: {}", check(b"key", b"message", &right));
+    println!("changed tag accepted: {}", check(b"key", b"message", &wrong));
+    assert!(check(b"key", b"message", &right) && !check(b"key", b"message", &wrong));
+    let key = key_of(b"password", b"salt");
+    show("PBKDF2-HMAC-SHA-256 of password and salt", &key);
+    assert!(key[0] == 0xc5 && key[19] == 0xa0);
+}

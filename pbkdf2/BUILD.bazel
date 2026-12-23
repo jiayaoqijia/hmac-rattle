@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "pbkdf2",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//hmac",
+        "//sha2",
+        "@rattle//library/std",
+    ],
+)

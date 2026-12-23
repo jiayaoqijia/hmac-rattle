@@ -1,0 +1,12 @@
+# Writes cases for the vector test, with the tags that the Rust crates give.
+[package]
+name = "oracle"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+hmac = "=0.13.0"
+sha2 = "=0.11.3"
+pbkdf2 = "=0.13.0"

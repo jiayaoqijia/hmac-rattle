@@ -1,0 +1,19 @@
+// Copyright 2026 The hmac-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! HMAC, as RFC 2104 and FIPS 198-1 define it, with the interface of the Rust crate `hmac`, over the six hash
+//! functions of the copied package `sha2`.
+//!
+//! The proofs say that a MAC gives the tag of the standard for every key length and however the text is cut, and that
+//! the checks accept exactly the right tag. The tags are compared with the copied package `subtle`, whose comparison
+//! has no branch on the bytes. Nothing is proved about time, and no key is erased from memory.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod hmacs;
+mod mac;
+mod pads;
+
+pub use hmacs::Hmac;
+pub use mac::{CtOutput, InvalidLength, Mac, MacError};

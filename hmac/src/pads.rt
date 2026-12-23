@@ -1,0 +1,55 @@
+// Copyright The OpenSSL Project Authors. All Rights Reserved.
+// Licensed under the Apache License 2.0 (the "License").
+// Copyright 2026 The openssl-rattle Authors
+// Copyright 2026 The hmac-rattle Authors
+// Modified for Rattle in 2026. The changes are under GPL-3.0-only.
+
+//! The key K0 of a block, and its exclusive or with a pad, as in crypto/hmac_sha2 of openssl-rattle.
+
+ghost { from Rattle.hmac.specs use each_xor, filled };
+
+/// A short key, with zeros at its end, for blocks of 64 bytes.
+pub(crate) fn fill64(key: &[u8]) -> [u8; 64]
+    requires { length key.now ≤ 64 }
+    ensures { result ≡ filled 64 key.now }
+{
+    let mut k0 = [0; 64];
+    k0.split_at_mut(key.len()).0.copy_from_slice(key);
+    k0
+}
+
+/// The exclusive or of each byte with `pad`.
+pub(crate) fn with_pad64(k0: &[u8; 64], pad: u8) -> [u8; 64]
+    ensures { result ≡ each_xor pad k0.now }
+{
+    let mut out = [0; 64];
+    let mut i = 0;
+    while i < 64 {
+        out[i] = k0[i] ^ pad;
+        i += 1;
+    }
+    out
+}
+
+/// A short key, with zeros at its end, for blocks of 128 bytes.
+pub(crate) fn fill128(key: &[u8]) -> [u8; 128]
+    requires { length key.now ≤ 128 }
+    ensures { result ≡ filled 128 key.now }
+{
+    let mut k0 = [0; 128];
+    k0.split_at_mut(key.len()).0.copy_from_slice(key);
+    k0
+}
+
+/// The exclusive or of each byte with `pad`.
+pub(crate) fn with_pad128(k0: &[u8; 128], pad: u8) -> [u8; 128]
+    ensures { result ≡ each_xor pad k0.now }
+{
+    let mut out = [0; 128];
+    let mut i = 0;
+    while i < 128 {
+        out[i] = k0[i] ^ pad;
+        i += 1;
+    }
+    out
+}

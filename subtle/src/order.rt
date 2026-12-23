@@ -1,0 +1,67 @@
+// Copyright 2026 The subtle-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `ConstantTimeGreater` and `ConstantTimeLess`: order as a `Choice`, for the unsigned integers.
+
+use crate::choice::Choice;
+use crate::eq::ConstantTimeEq;
+
+/// `>` that gives a `Choice`.
+pub trait ConstantTimeGreater {
+    /// What `ct_gt` decides, as a statement.
+    ghost greater: { Self → Self → Type 0 };
+
+    /// True just when `self` is greater than `other`.
+    fn ct_gt(&self, other: &Self) -> Choice
+        ensures { (result ≡ true) ↔ greater self.now other.now };
+}
+
+/// `<` that gives a `Choice`: neither greater nor equal.
+pub trait ConstantTimeLess: ConstantTimeEq + ConstantTimeGreater {
+    /// True just when `self` is neither greater than `other` nor equal to it.
+    #[inline]
+    fn ct_lt(&self, other: &Self) -> Choice
+        ensures { (result ≡ true) ↔ (¬ Self-ConstantTimeGreater.greater self.now other.now × (self.now ≢ other.now)) }
+    {
+        !self.ct_gt(other) & !self.ct_eq(other)
+    }
+}
+
+macro_rules! narrow_greater {
+    ($($unsigned:ident;)*) => {$(
+        impl ConstantTimeGreater for $unsigned {
+            ghost greater = { λ x y. y < x };
+
+            /// `other - self` in 128 bits wraps around, and so has its top bit, just when `self` is greater.
+            #[inline]
+            fn ct_gt(&self, other: &$unsigned) -> Choice {
+                let d = (*other as u128).wrapping_sub(*self as u128);
+                Choice::from((d >> 127) as u8)
+            }
+        }
+
+        impl ConstantTimeLess for $unsigned {}
+    )*};
+}
+
+narrow_greater! {
+    u8;
+    u16;
+    u32;
+    u64;
+}
+
+impl ConstantTimeGreater for u128 {
+    ghost greater = { λ x y. y < x };
+
+    /// By halves of 64 bits: the high halves decide, unless they are equal.
+    #[inline]
+    fn ct_gt(&self, other: &u128) -> Choice {
+        let low = 0xffff_ffff_ffff_ffffu128;
+        let (high_a, low_a) = ((*self >> 64) as u64, (*self & low) as u64);
+        let (high_b, low_b) = ((*other >> 64) as u64, (*other & low) as u64);
+        high_a.ct_gt(&high_b) | (high_a.ct_eq(&high_b) & low_a.ct_gt(&low_b))
+    }
+}
+
+impl ConstantTimeLess for u128 {}

@@ -1,0 +1,28 @@
+-- Copyright 2026 The openssl-rattle Authors
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What each loop keeps, and why it ends.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌, ◌≤◌
+from Rattle.hmac.crate.given use pads-with_pad128-given, pads-with_pad64-given
+from Rattle.hmac.specs.Fips use each_xor
+from native.List use length, take
+from std.Path use ◌≡◌
+
+abbrev pub pads-with_pad64 {𝓁} : pads-with_pad64-given {𝓁, _}
+pads-with_pad64 = record {
+  loop-i = λ now.
+    (now.i ≤ 64) × (length now.out ≡ 64) × (take now.i now.out ≡ each_xor now.pad (take now.i now.k0.now));
+  loop-i-measure = λ now. 64 - now.i;
+}
+
+abbrev pub pads-with_pad128 {𝓁} : pads-with_pad128-given {𝓁, _}
+pads-with_pad128 = record {
+  loop-i = λ now.
+    (now.i ≤ 128) × (length now.out ≡ 128) × (take now.i now.out ≡ each_xor now.pad (take now.i now.k0.now));
+  loop-i-measure = λ now. 128 - now.i;
+}

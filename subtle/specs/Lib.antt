@@ -1,0 +1,21 @@
+-- Copyright 2026 The subtle-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The few definitions that the contracts use.
+
+from RattleGenerated.Prelude use Bool, None, Option, Some, cond, eqb, false, true, ℕ
+from std.Bool use not
+
+-- One of the two, and not both
+abbrev pub differ : Bool → Bool → Bool
+differ a b = cond a (not b) b
+
+-- Whether an option has a value
+abbrev pub present {ℓ} : {A : Type ℓ} → Option A → Bool
+present None = false
+present (Some _) = true
+
+-- The value of an option, or `def`
+abbrev pub value_or {ℓ} : {A : Type ℓ} → Option A → A → A
+value_or None def = def
+value_or (Some x) _ = x

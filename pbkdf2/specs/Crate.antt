@@ -1,0 +1,20 @@
+-- Copyright 2026 The scrypt-rattle Authors
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What `pbkdf2_hmac` gives where RFC 8018 gives nothing: for a key that is longer than (2 ^ 32 - 1) * hLen bytes. The
+-- block's number has 32 bits, so the number after 2 ^ 32 - 1 is 0, and so on from there: the blocks come again.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌^◌
+from Rattle.pbkdf2.specs.Rfc use block_count, f
+from native.List use take
+from std.List use List, [], ◌++◌
+
+-- The blocks, with numbers that wrap
+unfoldable pub wrapped_blocks : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (c l : ℕ) → List ℕ
+wrapped_blocks R P S c zero = []
+wrapped_blocks R P S c (suc l) = wrapped_blocks R P S c l ++ f R P S c (suc l % 2 ^ 32)
+
+-- The first `len` bytes of them. `lemmas/Sizes.antt` proves that this is the RFC's key if `len` isn't above `longest`.
+unfoldable pub derived : (R : List ℕ → List ℕ → List ℕ) (h : ℕ) (P S : List ℕ) (c len : ℕ) → List ℕ
+derived R h P S c len = take len (wrapped_blocks R P S c (block_count h len))

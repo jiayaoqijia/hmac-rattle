@@ -1,0 +1,106 @@
+// Copyright 2026 The subtle-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `CtOption`: a value with a `Choice` of whether it is there. Contracts see it as an `Option`.
+
+use crate::choice::Choice;
+use crate::eq::ConstantTimeEq;
+use crate::select::ConditionallySelectable;
+use std::marker::Model;
+
+/// A value that may be missing, where the choice of whether it is there is a `Choice`. A missing value still holds
+/// some value of `T`, so the steps that use it are the same either way.
+#[derive(Clone, Copy, Drop)]
+pub struct CtOption<T> {
+    value: T,
+    is_some: Choice,
+}
+
+impl<T> Model for CtOption<T> {
+    ghost Value = { Option T };
+    ghost CtOption = { λ value is_some. cond is_some (Some value) None };
+}
+
+impl<T> CtOption<T> {
+    /// `value` if `is_some` is true, and nothing if it is false.
+    #[inline]
+    pub fn new(value: T, is_some: Choice) -> CtOption<T>
+        ensures { result ≡ cond is_some (Some value) None }
+    {
+        CtOption { value, is_some }
+    }
+
+    /// True just when the value is there.
+    #[inline]
+    pub fn is_some(&self) -> Choice
+        ensures { result ≡ specs.present self.now }
+    {
+        self.is_some
+    }
+
+    /// True just when the value is missing.
+    #[inline]
+    pub fn is_none(&self) -> Choice
+        ensures { result ≡ not (specs.present self.now) }
+    {
+        !self.is_some
+    }
+
+    /// The value. The crate panics with `msg` if it is missing, and here the caller has to show that it is there.
+    #[inline]
+    pub fn expect(self, _msg: &str) -> T
+        requires { specs.present self ≡ true }
+        ensures { Some result ≡ self }
+    {
+        self.value
+    }
+
+    /// The value. The crate panics if it is missing, and here the caller has to show that it is there.
+    #[inline]
+    pub fn unwrap(self) -> T
+        requires { specs.present self ≡ true }
+        ensures { Some result ≡ self }
+    {
+        self.value
+    }
+}
+
+impl<T: ConditionallySelectable> CtOption<T> {
+    /// The value if it is there, and `def` if not.
+    #[inline]
+    pub fn unwrap_or(self, def: T) -> T
+        ensures { result ≡ specs.value_or self def }
+    {
+        T::conditional_select(&def, &self.value, self.is_some)
+    }
+}
+
+impl<T: Drop> From<CtOption<T>> for Option<T> {
+    ghost from_gives = { λ source it. it ≡ source };
+
+    /// An `Option`. This branches on whether the value is there, so use it only where that may be seen.
+    #[inline]
+    fn from(source: CtOption<T>) -> Option<T> {
+        if source.is_some.unwrap_u8() == 1 { Some(source.value) } else { None }
+    }
+}
+
+impl<T: ConditionallySelectable> ConditionallySelectable for CtOption<T> {
+    #[inline]
+    fn conditional_select(a: &CtOption<T>, b: &CtOption<T>, choice: Choice) -> CtOption<T> {
+        CtOption::new(
+            T::conditional_select(&a.value, &b.value, choice),
+            Choice::conditional_select(&a.is_some, &b.is_some, choice),
+        )
+    }
+}
+
+impl<T: ConstantTimeEq> ConstantTimeEq for CtOption<T> {
+    /// Two missing values are equal, whatever `T` they hold. Two present ones are equal if their values are.
+    #[inline]
+    fn ct_eq(&self, other: &CtOption<T>) -> Choice {
+        let a = self.is_some;
+        let b = other.is_some;
+        (a & b & self.value.ct_eq(&other.value)) | (!a & !b)
+    }
+}

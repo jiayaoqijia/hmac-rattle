@@ -1,0 +1,251 @@
+-- Copyright 2026 The subtle-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The steps of `ct_eq` on an unsigned integer of each width: x is a xor b, and the top bit of x or -x is 1 just when
+-- x isn't 0.
+
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from native.Bits use bit_and-le_right, bit_and-two-pow-sub-one, bit_and_comm, bit_xor-lt-two-pow, bit_xor-zero,
+    bit_xor_cancel_left, zero-bit_and, bit_or-add-bit_and, bit_or-lt-two-pow, bit_xor-eq-zero_iff, le-bit_or_left,
+    le-bit_or_right
+from native.Bool use eqb
+from std.Bool use Bool, cond, false, false≢true, true, ◌&&◌, ◌||◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub eq-small-8 : (x n y : ℕ) → x < 2 ^ 8 → n ≡ (2 ^ 8 - x) % 2 ^ 8 → y ≡ bit_or x n / 2 ^ 7
+    → bit_xor y 1 < 2 ^ 8
+eq-small-8 x n y xs nd yd =
+    let top = bit_or-lt-two-pow 8 x n xs (omega nd) in
+    let cases : (y ≡ 0) ⊎ (y ≡ 1) = omega (yd, top) in
+    elim cases [
+      inl z ↦ omega (ap (λ v. bit_xor v 1) z)
+    | inr o ↦ omega (ap (λ v. bit_xor v 1) o)
+    ]
+
+pub eq-choice-8 : (a b x n y : ℕ) → x ≡ bit_xor a b → x < 2 ^ 8 → n ≡ (2 ^ 8 - x) % 2 ^ 8
+    → y ≡ bit_or x n / 2 ^ 7 → (eqb (bit_xor y 1 % 2) 1 ≡ true) ↔ (a ≡ b)
+eq-choice-8 a b x n y xd xs nd yd =
+    let lo = le-bit_or_left x n in
+    let hi = le-bit_or_right x n in
+    let sum = bit_or-add-bit_and x n in
+    let top = bit_or-lt-two-pow 8 x n xs (omega nd) in
+    let same = bit_xor-eq-zero_iff a b in
+    let cases : (x ≡ 0) ⊎ (0 < x) = omega in
+    elim cases [
+      inl z ↦
+        let y0 : y ≡ 0 = omega (z, nd, yd, sum) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ true = ap (λ v. eqb (bit_xor v 1 % 2) 1) y0 in
+        (λ _. same.0 (sym xd ∙ z), λ _. r)
+    | inr pos ↦
+        let y1 : y ≡ 1 = omega (pos, nd, yd, lo, hi, top) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ false = ap (λ v. eqb (bit_xor v 1 % 2) 1) y1 in
+        (λ h. absurd (false≢true (sym r ∙ h)), λ e. absurd (omega (pos, xd ∙ same.1 e)))
+    ]
+
+pub eq-small-16 : (x n y : ℕ) → x < 2 ^ 16 → n ≡ (2 ^ 16 - x) % 2 ^ 16 → y ≡ bit_or x n / 2 ^ 15
+    → bit_xor y 1 < 2 ^ 8
+eq-small-16 x n y xs nd yd =
+    let top = bit_or-lt-two-pow 16 x n xs (omega nd) in
+    let cases : (y ≡ 0) ⊎ (y ≡ 1) = omega (yd, top) in
+    elim cases [
+      inl z ↦ omega (ap (λ v. bit_xor v 1) z)
+    | inr o ↦ omega (ap (λ v. bit_xor v 1) o)
+    ]
+
+pub eq-choice-16 : (a b x n y : ℕ) → x ≡ bit_xor a b → x < 2 ^ 16 → n ≡ (2 ^ 16 - x) % 2 ^ 16
+    → y ≡ bit_or x n / 2 ^ 15 → (eqb (bit_xor y 1 % 2) 1 ≡ true) ↔ (a ≡ b)
+eq-choice-16 a b x n y xd xs nd yd =
+    let lo = le-bit_or_left x n in
+    let hi = le-bit_or_right x n in
+    let sum = bit_or-add-bit_and x n in
+    let top = bit_or-lt-two-pow 16 x n xs (omega nd) in
+    let same = bit_xor-eq-zero_iff a b in
+    let cases : (x ≡ 0) ⊎ (0 < x) = omega in
+    elim cases [
+      inl z ↦
+        let y0 : y ≡ 0 = omega (z, nd, yd, sum) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ true = ap (λ v. eqb (bit_xor v 1 % 2) 1) y0 in
+        (λ _. same.0 (sym xd ∙ z), λ _. r)
+    | inr pos ↦
+        let y1 : y ≡ 1 = omega (pos, nd, yd, lo, hi, top) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ false = ap (λ v. eqb (bit_xor v 1 % 2) 1) y1 in
+        (λ h. absurd (false≢true (sym r ∙ h)), λ e. absurd (omega (pos, xd ∙ same.1 e)))
+    ]
+
+pub eq-small-32 : (x n y : ℕ) → x < 2 ^ 32 → n ≡ (2 ^ 32 - x) % 2 ^ 32 → y ≡ bit_or x n / 2 ^ 31
+    → bit_xor y 1 < 2 ^ 8
+eq-small-32 x n y xs nd yd =
+    let top = bit_or-lt-two-pow 32 x n xs (omega nd) in
+    let cases : (y ≡ 0) ⊎ (y ≡ 1) = omega (yd, top) in
+    elim cases [
+      inl z ↦ omega (ap (λ v. bit_xor v 1) z)
+    | inr o ↦ omega (ap (λ v. bit_xor v 1) o)
+    ]
+
+pub eq-choice-32 : (a b x n y : ℕ) → x ≡ bit_xor a b → x < 2 ^ 32 → n ≡ (2 ^ 32 - x) % 2 ^ 32
+    → y ≡ bit_or x n / 2 ^ 31 → (eqb (bit_xor y 1 % 2) 1 ≡ true) ↔ (a ≡ b)
+eq-choice-32 a b x n y xd xs nd yd =
+    let lo = le-bit_or_left x n in
+    let hi = le-bit_or_right x n in
+    let sum = bit_or-add-bit_and x n in
+    let top = bit_or-lt-two-pow 32 x n xs (omega nd) in
+    let same = bit_xor-eq-zero_iff a b in
+    let cases : (x ≡ 0) ⊎ (0 < x) = omega in
+    elim cases [
+      inl z ↦
+        let y0 : y ≡ 0 = omega (z, nd, yd, sum) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ true = ap (λ v. eqb (bit_xor v 1 % 2) 1) y0 in
+        (λ _. same.0 (sym xd ∙ z), λ _. r)
+    | inr pos ↦
+        let y1 : y ≡ 1 = omega (pos, nd, yd, lo, hi, top) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ false = ap (λ v. eqb (bit_xor v 1 % 2) 1) y1 in
+        (λ h. absurd (false≢true (sym r ∙ h)), λ e. absurd (omega (pos, xd ∙ same.1 e)))
+    ]
+
+pub eq-small-64 : (x n y : ℕ) → x < 2 ^ 64 → n ≡ (2 ^ 64 - x) % 2 ^ 64 → y ≡ bit_or x n / 2 ^ 63
+    → bit_xor y 1 < 2 ^ 8
+eq-small-64 x n y xs nd yd =
+    let top = bit_or-lt-two-pow 64 x n xs (omega nd) in
+    let cases : (y ≡ 0) ⊎ (y ≡ 1) = omega (yd, top) in
+    elim cases [
+      inl z ↦ omega (ap (λ v. bit_xor v 1) z)
+    | inr o ↦ omega (ap (λ v. bit_xor v 1) o)
+    ]
+
+pub eq-choice-64 : (a b x n y : ℕ) → x ≡ bit_xor a b → x < 2 ^ 64 → n ≡ (2 ^ 64 - x) % 2 ^ 64
+    → y ≡ bit_or x n / 2 ^ 63 → (eqb (bit_xor y 1 % 2) 1 ≡ true) ↔ (a ≡ b)
+eq-choice-64 a b x n y xd xs nd yd =
+    let lo = le-bit_or_left x n in
+    let hi = le-bit_or_right x n in
+    let sum = bit_or-add-bit_and x n in
+    let top = bit_or-lt-two-pow 64 x n xs (omega nd) in
+    let same = bit_xor-eq-zero_iff a b in
+    let cases : (x ≡ 0) ⊎ (0 < x) = omega in
+    elim cases [
+      inl z ↦
+        let y0 : y ≡ 0 = omega (z, nd, yd, sum) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ true = ap (λ v. eqb (bit_xor v 1 % 2) 1) y0 in
+        (λ _. same.0 (sym xd ∙ z), λ _. r)
+    | inr pos ↦
+        let y1 : y ≡ 1 = omega (pos, nd, yd, lo, hi, top) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ false = ap (λ v. eqb (bit_xor v 1 % 2) 1) y1 in
+        (λ h. absurd (false≢true (sym r ∙ h)), λ e. absurd (omega (pos, xd ∙ same.1 e)))
+    ]
+
+pub eq-small-128 : (x n y : ℕ) → x < 2 ^ 128 → n ≡ (2 ^ 128 - x) % 2 ^ 128 → y ≡ bit_or x n / 2 ^ 127
+    → bit_xor y 1 < 2 ^ 8
+eq-small-128 x n y xs nd yd =
+    let top = bit_or-lt-two-pow 128 x n xs (omega nd) in
+    let cases : (y ≡ 0) ⊎ (y ≡ 1) = omega (yd, top) in
+    elim cases [
+      inl z ↦ omega (ap (λ v. bit_xor v 1) z)
+    | inr o ↦ omega (ap (λ v. bit_xor v 1) o)
+    ]
+
+pub eq-choice-128 : (a b x n y : ℕ) → x ≡ bit_xor a b → x < 2 ^ 128 → n ≡ (2 ^ 128 - x) % 2 ^ 128
+    → y ≡ bit_or x n / 2 ^ 127 → (eqb (bit_xor y 1 % 2) 1 ≡ true) ↔ (a ≡ b)
+eq-choice-128 a b x n y xd xs nd yd =
+    let lo = le-bit_or_left x n in
+    let hi = le-bit_or_right x n in
+    let sum = bit_or-add-bit_and x n in
+    let top = bit_or-lt-two-pow 128 x n xs (omega nd) in
+    let same = bit_xor-eq-zero_iff a b in
+    let cases : (x ≡ 0) ⊎ (0 < x) = omega in
+    elim cases [
+      inl z ↦
+        let y0 : y ≡ 0 = omega (z, nd, yd, sum) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ true = ap (λ v. eqb (bit_xor v 1 % 2) 1) y0 in
+        (λ _. same.0 (sym xd ∙ z), λ _. r)
+    | inr pos ↦
+        let y1 : y ≡ 1 = omega (pos, nd, yd, lo, hi, top) in
+        let r : eqb (bit_xor y 1 % 2) 1 ≡ false = ap (λ v. eqb (bit_xor v 1 % 2) 1) y1 in
+        (λ h. absurd (false≢true (sym r ∙ h)), λ e. absurd (omega (pos, xd ∙ same.1 e)))
+    ]
+
+-- ---- `conditional_select`: the mask is 0 or all ones, and a xor (mask and (a xor b)) is a or b
+
+pub select-8 : (a b c m : ℕ) (ch : Bool) → a < 2 ^ 8 → b < 2 ^ 8 → c ≡ cond ch 1 0 → m ≡ (0 + 2 ^ 8 - c) % 2 ^ 8
+    → bit_xor a (bit_and m (bit_xor a b)) ≡ cond ch b a
+select-8 a b c m true sa sb cd md =
+    let ones : m ≡ 2 ^ 8 - 1 = omega (cd, md) in
+    let z = bit_xor a b in
+    let small : z < 2 ^ 8 = bit_xor-lt-two-pow 8 a b sa sb in
+    let kept : bit_and m z ≡ z =
+      ap (λ v. bit_and v z) ones ∙ bit_and_comm (2 ^ 8 - 1) z ∙ bit_and-two-pow-sub-one 8 z ∙ omega small in
+    ap (λ v. bit_xor a v) kept ∙ bit_xor_cancel_left a b
+select-8 a b c m false sa sb cd md =
+    let none : m ≡ 0 = omega (cd, md) in
+    ap (λ v. bit_xor a (bit_and v (bit_xor a b))) none ∙ ap (λ v. bit_xor a v) (zero-bit_and (bit_xor a b)) ∙ bit_xor-zero a
+
+pub select-16 : (a b c m : ℕ) (ch : Bool) → a < 2 ^ 16 → b < 2 ^ 16 → c ≡ cond ch 1 0 → m ≡ (0 + 2 ^ 16 - c) % 2 ^ 16
+    → bit_xor a (bit_and m (bit_xor a b)) ≡ cond ch b a
+select-16 a b c m true sa sb cd md =
+    let ones : m ≡ 2 ^ 16 - 1 = omega (cd, md) in
+    let z = bit_xor a b in
+    let small : z < 2 ^ 16 = bit_xor-lt-two-pow 16 a b sa sb in
+    let kept : bit_and m z ≡ z =
+      ap (λ v. bit_and v z) ones ∙ bit_and_comm (2 ^ 16 - 1) z ∙ bit_and-two-pow-sub-one 16 z ∙ omega small in
+    ap (λ v. bit_xor a v) kept ∙ bit_xor_cancel_left a b
+select-16 a b c m false sa sb cd md =
+    let none : m ≡ 0 = omega (cd, md) in
+    ap (λ v. bit_xor a (bit_and v (bit_xor a b))) none ∙ ap (λ v. bit_xor a v) (zero-bit_and (bit_xor a b)) ∙ bit_xor-zero a
+
+pub select-32 : (a b c m : ℕ) (ch : Bool) → a < 2 ^ 32 → b < 2 ^ 32 → c ≡ cond ch 1 0 → m ≡ (0 + 2 ^ 32 - c) % 2 ^ 32
+    → bit_xor a (bit_and m (bit_xor a b)) ≡ cond ch b a
+select-32 a b c m true sa sb cd md =
+    let ones : m ≡ 2 ^ 32 - 1 = omega (cd, md) in
+    let z = bit_xor a b in
+    let small : z < 2 ^ 32 = bit_xor-lt-two-pow 32 a b sa sb in
+    let kept : bit_and m z ≡ z =
+      ap (λ v. bit_and v z) ones ∙ bit_and_comm (2 ^ 32 - 1) z ∙ bit_and-two-pow-sub-one 32 z ∙ omega small in
+    ap (λ v. bit_xor a v) kept ∙ bit_xor_cancel_left a b
+select-32 a b c m false sa sb cd md =
+    let none : m ≡ 0 = omega (cd, md) in
+    ap (λ v. bit_xor a (bit_and v (bit_xor a b))) none ∙ ap (λ v. bit_xor a v) (zero-bit_and (bit_xor a b)) ∙ bit_xor-zero a
+
+pub select-64 : (a b c m : ℕ) (ch : Bool) → a < 2 ^ 64 → b < 2 ^ 64 → c ≡ cond ch 1 0 → m ≡ (0 + 2 ^ 64 - c) % 2 ^ 64
+    → bit_xor a (bit_and m (bit_xor a b)) ≡ cond ch b a
+select-64 a b c m true sa sb cd md =
+    let ones : m ≡ 2 ^ 64 - 1 = omega (cd, md) in
+    let z = bit_xor a b in
+    let small : z < 2 ^ 64 = bit_xor-lt-two-pow 64 a b sa sb in
+    let kept : bit_and m z ≡ z =
+      ap (λ v. bit_and v z) ones ∙ bit_and_comm (2 ^ 64 - 1) z ∙ bit_and-two-pow-sub-one 64 z ∙ omega small in
+    ap (λ v. bit_xor a v) kept ∙ bit_xor_cancel_left a b
+select-64 a b c m false sa sb cd md =
+    let none : m ≡ 0 = omega (cd, md) in
+    ap (λ v. bit_xor a (bit_and v (bit_xor a b))) none ∙ ap (λ v. bit_xor a v) (zero-bit_and (bit_xor a b)) ∙ bit_xor-zero a
+
+pub select-128 : (a b c m : ℕ) (ch : Bool) → a < 2 ^ 128 → b < 2 ^ 128 → c ≡ cond ch 1 0 → m ≡ (0 + 2 ^ 128 - c) % 2 ^ 128
+    → bit_xor a (bit_and m (bit_xor a b)) ≡ cond ch b a
+select-128 a b c m true sa sb cd md =
+    let ones : m ≡ 2 ^ 128 - 1 = omega (cd, md) in
+    let z = bit_xor a b in
+    let small : z < 2 ^ 128 = bit_xor-lt-two-pow 128 a b sa sb in
+    let kept : bit_and m z ≡ z =
+      ap (λ v. bit_and v z) ones ∙ bit_and_comm (2 ^ 128 - 1) z ∙ bit_and-two-pow-sub-one 128 z ∙ omega small in
+    ap (λ v. bit_xor a v) kept ∙ bit_xor_cancel_left a b
+select-128 a b c m false sa sb cd md =
+    let none : m ≡ 0 = omega (cd, md) in
+    ap (λ v. bit_xor a (bit_and v (bit_xor a b))) none ∙ ap (λ v. bit_xor a v) (zero-bit_and (bit_xor a b)) ∙ bit_xor-zero a
+
+-- ---- `ct_gt` on u128: the high halves decide, unless they are equal
+
+pub gt-halves : (x y : ℕ) (g e l : Bool) → x < 2 ^ 128 → y < 2 ^ 128
+    → (g ≡ true) ↔ (y / 2 ^ 64 < x / 2 ^ 64) → (e ≡ true) ↔ (x / 2 ^ 64 ≡ y / 2 ^ 64)
+    → (l ≡ true) ↔ (bit_and y 18446744073709551615 < bit_and x 18446744073709551615)
+    → ((g || (e && l)) ≡ true) ↔ (y < x)
+gt-halves x y true e l _ _ G E L = (λ _. omega (G.0 refl), λ _. refl)
+gt-halves x y false true true _ _ G E L =
+    let mx = bit_and-two-pow-sub-one 64 x in
+    let my = bit_and-two-pow-sub-one 64 y in
+    (λ _. omega (E.0 refl, L.0 refl, mx, my), λ _. refl)
+gt-halves x y false true false _ _ G E L =
+    let mx = bit_and-two-pow-sub-one 64 x in
+    let my = bit_and-two-pow-sub-one 64 y in
+    (λ h. absurd (false≢true h), λ lt. absurd (false≢true (L.1 (omega (E.0 refl, lt, mx, my)))))
+gt-halves x y false false l _ _ G E L =
+    (λ h. absurd (false≢true h),
+     λ lt. let c : (y / 2 ^ 64 < x / 2 ^ 64) ⊎ (x / 2 ^ 64 ≡ y / 2 ^ 64) = omega lt in
+       elim c [ inl a ↦ absurd (false≢true (G.1 a)) | inr b ↦ absurd (false≢true (E.1 b)) ])

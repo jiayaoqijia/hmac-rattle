@@ -1,0 +1,82 @@
+// Copyright 2026 The subtle-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `ConditionallySelectable`: a choice between two values by a mask.
+
+use crate::choice::Choice;
+
+/// A type whose values a `Choice` can pick between, with the same steps for either.
+pub trait ConditionallySelectable: Copy {
+    /// `b` if `choice` is true, and `a` if it is false.
+    fn conditional_select(a: &Self, b: &Self, choice: Choice) -> Self
+        ensures { result ≡ cond choice b.now a.now };
+
+    /// `other` into `self` if `choice` is true.
+    #[inline]
+    fn conditional_assign(&mut self, other: &Self, choice: Choice)
+        ensures { self.new ≡ cond choice other.now self.old }
+    {
+        *self = Self::conditional_select(self, other, choice);
+    }
+
+    /// Swaps `a` and `b` if `choice` is true.
+    #[inline]
+    fn conditional_swap(a: &mut Self, b: &mut Self, choice: Choice)
+        ensures { a.new ≡ cond choice b.old a.old }
+        ensures { b.new ≡ cond choice a.old b.old }
+    {
+        let t: Self = *a;
+        a.conditional_assign(b, choice);
+        b.conditional_assign(&t, choice);
+    }
+}
+
+impl ConditionallySelectable for Choice {
+    #[inline]
+    fn conditional_select(a: &Choice, b: &Choice, choice: Choice) -> Choice {
+        Choice::from(u8::conditional_select(&a.unwrap_u8(), &b.unwrap_u8(), choice))
+    }
+}
+
+impl<T: ConditionallySelectable, const N: usize> ConditionallySelectable for [T; N] {
+    /// Element by element.
+    #[inline]
+    fn conditional_select(a: &[T; N], b: &[T; N], choice: Choice) -> [T; N] {
+        let mut output = *a;
+        let mut i = 0;
+        while i < N {
+            output[i] = T::conditional_select(&a[i], &b[i], choice);
+            i += 1;
+        }
+        output
+    }
+}
+
+macro_rules! integer_select {
+    ($($unsigned:ident, $signed:ident;)*) => {$(
+        impl ConditionallySelectable for $unsigned {
+            #[inline]
+            fn conditional_select(a: &$unsigned, b: &$unsigned, choice: Choice) -> $unsigned {
+                // 0 for false, and all ones for true
+                let mask = (0 as $unsigned).wrapping_sub(choice.unwrap_u8() as $unsigned);
+                a ^ (mask & (a ^ b))
+            }
+        }
+
+        impl ConditionallySelectable for $signed {
+            /// The same bits as the unsigned type.
+            #[inline]
+            fn conditional_select(a: &$signed, b: &$signed, choice: Choice) -> $signed {
+                $unsigned::conditional_select(&a.cast_unsigned(), &b.cast_unsigned(), choice).cast_signed()
+            }
+        }
+    )*};
+}
+
+integer_select! {
+    u8, i8;
+    u16, i16;
+    u32, i32;
+    u64, i64;
+    u128, i128;
+}

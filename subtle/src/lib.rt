@@ -1,0 +1,19 @@
+// Copyright 2026 The subtle-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! Choices and comparisons that don't branch on the values: the crate `subtle` 2.6.1 in Rattle.
+
+#![targets("x86_64-linux")]
+#![total]
+
+mod choice;
+mod eq;
+mod option;
+mod order;
+mod select;
+
+pub use choice::Choice;
+pub use eq::ConstantTimeEq;
+pub use option::CtOption;
+pub use order::{ConstantTimeGreater, ConstantTimeLess};
+pub use select::ConditionallySelectable;

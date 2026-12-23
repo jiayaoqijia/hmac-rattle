@@ -1,0 +1,50 @@
+-- Copyright 2026 The sha2-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What the contracts see of a hasher: the hash value after the whole blocks so far, the bytes after them, how many
+-- they are, and the length, which counts modulo 2 ^ 64 bytes for SHA-224 and SHA-256 and 2 ^ 128 for the others, as
+-- the contexts of the copied packages count it. FIPS 180-4 defines the digests for fewer than 2 ^ 61 and 2 ^ 125
+-- bytes.
+
+from Prim.Native.Nat use ℕ, ◌%◌, ◌*◌, ◌/◌, ◌^◌
+use Rattle.sha256.specs.Fips as small
+use Rattle.sha512.specs.Fips as large
+from native.List use drop, length, take
+from std.List use List, [], ◌∷◌
+
+pub record Hasher : Type 0 where
+  pub value : List ℕ
+  pub rest : List ℕ
+  pub filled : ℕ
+  pub size : ℕ
+
+-- What a context of the copied packages shows: its hash value, the first `num` bytes of its buffer, and its length
+abbrev pub seen : (h kept : List ℕ) (num len : ℕ) → Hasher
+seen h kept num len = record { value = h; rest = take num kept; filled = num; size = len }
+
+-- The hasher of SHA-224 or SHA-256 that started at `iv` and has got this message, in whatever pieces it came
+unfoldable pub after256 : (iv message : List ℕ) → Hasher
+after256 iv message = record {
+  value = small.hash iv message (length message / 64);
+  rest = drop (64 * (length message / 64)) message;
+  filled = length message % 64;
+  size = length message % 2 ^ 64;
+}
+
+-- The same for SHA-384, SHA-512, SHA-512/224 and SHA-512/256, with blocks of 128 bytes
+unfoldable pub after512 : (iv message : List ℕ) → Hasher
+after512 iv message = record {
+  value = large.hash iv message (length message / 128);
+  rest = drop (128 * (length message / 128)) message;
+  filled = length message % 128;
+  size = length message % 2 ^ 128;
+}
+
+-- The compression function through a list of blocks, one after the other
+unfoldable pub compress_all256 : List ℕ → List (List ℕ) → List ℕ
+compress_all256 state [] = state
+compress_all256 state (b ∷ bs) = compress_all256 (small.compress state b) bs
+
+unfoldable pub compress_all512 : List ℕ → List (List ℕ) → List ℕ
+compress_all512 state [] = state
+compress_all512 state (b ∷ bs) = compress_all512 (large.compress state b) bs

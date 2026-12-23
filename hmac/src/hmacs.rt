@@ -1,0 +1,417 @@
+// Copyright 2026 The hmac-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `Hmac<D>` for the six hash functions of `sha2`: a key is turned into two started hashers once, as in the Rust
+//! crate and in crypto/hmac/hmac.c of OpenSSL, and the text goes into the inner one.
+
+use crate::mac::{CtOutput, InvalidLength, Mac, MacError};
+use crate::pads::{fill128, fill64, with_pad128, with_pad64};
+use sha2::{Digest, Sha224, Sha256, Sha384, Sha512, Sha512_224, Sha512_256};
+use std::fmt;
+use std::marker::Model;
+use subtle::ConstantTimeEq;
+
+ghost { from Rattle.core.specs.Traits.Clone use Equal, always };
+ghost { from Rattle.core.specs.Traits.Cmp use text_eq };
+
+/// A text whose MAC is being computed with the hash function `D`, such as `Hmac<Sha256>`. A contract sees the pair of
+/// its hashers.
+#[derive(Drop)]
+pub struct Hmac<D: Drop> {
+    inner: D,
+    outer: D,
+}
+
+impl<D: Drop> Model for Hmac<D> {
+    ghost Value = { D × D };
+    ghost Hmac = { λ inner outer. (inner, outer) };
+}
+
+/// Whether `tag` is all of `expected`. Only the lengths decide which steps are taken.
+#[inline]
+fn check(expected: &[u8], tag: &[u8]) -> Result<(), MacError>
+    ensures { result ≡ cond (text_eq tag.now expected.now) (Ok tt) (Err tt) }
+{
+    if tag.len() != expected.len() {
+        return Err(MacError);
+    }
+    if expected.ct_eq(&tag).unwrap_u8() == 1 { Ok(()) } else { Err(MacError) }
+}
+
+/// Whether `tag` has 1 to `size` bytes, and they start `expected`. Only the lengths decide which steps are taken.
+#[inline]
+fn check_left(expected: &[u8], tag: &[u8]) -> Result<(), MacError>
+    ensures { result ≡ cond (specs.accepts_left (length expected.now) tag.now expected.now) (Ok tt) (Err tt) }
+{
+    let n = tag.len();
+    if n == 0 || n > expected.len() {
+        return Err(MacError);
+    }
+    check(expected.split_at(n).0, tag)
+}
+
+impl Mac for Hmac<Sha224> {
+    type Output = [u8; 28];
+
+    ghost keyed = { specs.keyed256 specs.iv224 specs.sha224 64 };
+    ghost tag_of = { specs.hmac specs.sha224 64 };
+    ghost bytes_of = { λ bytes. bytes };
+    ghost size = { 28 };
+
+    #[inline]
+    fn new_from_slice(key: &[u8]) -> Result<Hmac<Sha224>, InvalidLength> {
+        let k0 = if key.len() <= 64 { fill64(key) } else { fill64(&Sha224::digest(key)) };
+        let inner = Sha224::new_with_prefix(&with_pad64(&k0, 0x36));
+        let outer = Sha224::new_with_prefix(&with_pad64(&k0, 0x5c));
+        Ok(Hmac { inner, outer })
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, data: &[u8]) {
+        self.inner.update_bytes(data);
+    }
+
+    #[inline]
+    fn finalize(self) -> CtOutput<[u8; 28]> {
+        let Hmac { inner, mut outer } = self;
+        outer.update_bytes(&inner.finalize());
+        CtOutput::new(outer.finalize())
+    }
+
+    #[inline]
+    fn verify_slice(self, tag: &[u8]) -> Result<(), MacError> {
+        check(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn verify_truncated_left(self, tag: &[u8]) -> Result<(), MacError> {
+        check_left(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        28
+    }
+}
+
+impl Clone for Hmac<Sha224> {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Hmac<Sha224> {
+        Hmac { inner: self.inner.clone(), outer: self.outer.clone() }
+    }
+}
+
+/// Doesn't show anything of the key or the text.
+impl fmt::Debug for Hmac<Sha224> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Hmac<Sha224> { ... }")
+    }
+}
+
+impl Mac for Hmac<Sha256> {
+    type Output = [u8; 32];
+
+    ghost keyed = { specs.keyed256 specs.iv256 specs.sha256 64 };
+    ghost tag_of = { specs.hmac specs.sha256 64 };
+    ghost bytes_of = { λ bytes. bytes };
+    ghost size = { 32 };
+
+    #[inline]
+    fn new_from_slice(key: &[u8]) -> Result<Hmac<Sha256>, InvalidLength> {
+        let k0 = if key.len() <= 64 { fill64(key) } else { fill64(&Sha256::digest(key)) };
+        let inner = Sha256::new_with_prefix(&with_pad64(&k0, 0x36));
+        let outer = Sha256::new_with_prefix(&with_pad64(&k0, 0x5c));
+        Ok(Hmac { inner, outer })
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, data: &[u8]) {
+        self.inner.update_bytes(data);
+    }
+
+    #[inline]
+    fn finalize(self) -> CtOutput<[u8; 32]> {
+        let Hmac { inner, mut outer } = self;
+        outer.update_bytes(&inner.finalize());
+        CtOutput::new(outer.finalize())
+    }
+
+    #[inline]
+    fn verify_slice(self, tag: &[u8]) -> Result<(), MacError> {
+        check(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn verify_truncated_left(self, tag: &[u8]) -> Result<(), MacError> {
+        check_left(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        32
+    }
+}
+
+impl Clone for Hmac<Sha256> {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Hmac<Sha256> {
+        Hmac { inner: self.inner.clone(), outer: self.outer.clone() }
+    }
+}
+
+/// Doesn't show anything of the key or the text.
+impl fmt::Debug for Hmac<Sha256> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Hmac<Sha256> { ... }")
+    }
+}
+
+impl Mac for Hmac<Sha384> {
+    type Output = [u8; 48];
+
+    ghost keyed = { specs.keyed512 specs.iv384 specs.sha384 128 };
+    ghost tag_of = { specs.hmac specs.sha384 128 };
+    ghost bytes_of = { λ bytes. bytes };
+    ghost size = { 48 };
+
+    #[inline]
+    fn new_from_slice(key: &[u8]) -> Result<Hmac<Sha384>, InvalidLength> {
+        let k0 = if key.len() <= 128 { fill128(key) } else { fill128(&Sha384::digest(key)) };
+        let inner = Sha384::new_with_prefix(&with_pad128(&k0, 0x36));
+        let outer = Sha384::new_with_prefix(&with_pad128(&k0, 0x5c));
+        Ok(Hmac { inner, outer })
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, data: &[u8]) {
+        self.inner.update_bytes(data);
+    }
+
+    #[inline]
+    fn finalize(self) -> CtOutput<[u8; 48]> {
+        let Hmac { inner, mut outer } = self;
+        outer.update_bytes(&inner.finalize());
+        CtOutput::new(outer.finalize())
+    }
+
+    #[inline]
+    fn verify_slice(self, tag: &[u8]) -> Result<(), MacError> {
+        check(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn verify_truncated_left(self, tag: &[u8]) -> Result<(), MacError> {
+        check_left(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        48
+    }
+}
+
+impl Clone for Hmac<Sha384> {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Hmac<Sha384> {
+        Hmac { inner: self.inner.clone(), outer: self.outer.clone() }
+    }
+}
+
+/// Doesn't show anything of the key or the text.
+impl fmt::Debug for Hmac<Sha384> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Hmac<Sha384> { ... }")
+    }
+}
+
+impl Mac for Hmac<Sha512> {
+    type Output = [u8; 64];
+
+    ghost keyed = { specs.keyed512 specs.iv512 specs.sha512 128 };
+    ghost tag_of = { specs.hmac specs.sha512 128 };
+    ghost bytes_of = { λ bytes. bytes };
+    ghost size = { 64 };
+
+    #[inline]
+    fn new_from_slice(key: &[u8]) -> Result<Hmac<Sha512>, InvalidLength> {
+        let k0 = if key.len() <= 128 { fill128(key) } else { fill128(&Sha512::digest(key)) };
+        let inner = Sha512::new_with_prefix(&with_pad128(&k0, 0x36));
+        let outer = Sha512::new_with_prefix(&with_pad128(&k0, 0x5c));
+        Ok(Hmac { inner, outer })
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, data: &[u8]) {
+        self.inner.update_bytes(data);
+    }
+
+    #[inline]
+    fn finalize(self) -> CtOutput<[u8; 64]> {
+        let Hmac { inner, mut outer } = self;
+        outer.update_bytes(&inner.finalize());
+        CtOutput::new(outer.finalize())
+    }
+
+    #[inline]
+    fn verify_slice(self, tag: &[u8]) -> Result<(), MacError> {
+        check(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn verify_truncated_left(self, tag: &[u8]) -> Result<(), MacError> {
+        check_left(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        64
+    }
+}
+
+impl Clone for Hmac<Sha512> {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Hmac<Sha512> {
+        Hmac { inner: self.inner.clone(), outer: self.outer.clone() }
+    }
+}
+
+/// Doesn't show anything of the key or the text.
+impl fmt::Debug for Hmac<Sha512> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Hmac<Sha512> { ... }")
+    }
+}
+
+impl Mac for Hmac<Sha512_224> {
+    type Output = [u8; 28];
+
+    ghost keyed = { specs.keyed512 specs.iv512_224 specs.sha512_224 128 };
+    ghost tag_of = { specs.hmac specs.sha512_224 128 };
+    ghost bytes_of = { λ bytes. bytes };
+    ghost size = { 28 };
+
+    #[inline]
+    fn new_from_slice(key: &[u8]) -> Result<Hmac<Sha512_224>, InvalidLength> {
+        let k0 = if key.len() <= 128 { fill128(key) } else { fill128(&Sha512_224::digest(key)) };
+        let inner = Sha512_224::new_with_prefix(&with_pad128(&k0, 0x36));
+        let outer = Sha512_224::new_with_prefix(&with_pad128(&k0, 0x5c));
+        Ok(Hmac { inner, outer })
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, data: &[u8]) {
+        self.inner.update_bytes(data);
+    }
+
+    #[inline]
+    fn finalize(self) -> CtOutput<[u8; 28]> {
+        let Hmac { inner, mut outer } = self;
+        outer.update_bytes(&inner.finalize());
+        CtOutput::new(outer.finalize())
+    }
+
+    #[inline]
+    fn verify_slice(self, tag: &[u8]) -> Result<(), MacError> {
+        check(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn verify_truncated_left(self, tag: &[u8]) -> Result<(), MacError> {
+        check_left(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        28
+    }
+}
+
+impl Clone for Hmac<Sha512_224> {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Hmac<Sha512_224> {
+        Hmac { inner: self.inner.clone(), outer: self.outer.clone() }
+    }
+}
+
+/// Doesn't show anything of the key or the text.
+impl fmt::Debug for Hmac<Sha512_224> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Hmac<Sha512_224> { ... }")
+    }
+}
+
+impl Mac for Hmac<Sha512_256> {
+    type Output = [u8; 32];
+
+    ghost keyed = { specs.keyed512 specs.iv512_256 specs.sha512_256 128 };
+    ghost tag_of = { specs.hmac specs.sha512_256 128 };
+    ghost bytes_of = { λ bytes. bytes };
+    ghost size = { 32 };
+
+    #[inline]
+    fn new_from_slice(key: &[u8]) -> Result<Hmac<Sha512_256>, InvalidLength> {
+        let k0 = if key.len() <= 128 { fill128(key) } else { fill128(&Sha512_256::digest(key)) };
+        let inner = Sha512_256::new_with_prefix(&with_pad128(&k0, 0x36));
+        let outer = Sha512_256::new_with_prefix(&with_pad128(&k0, 0x5c));
+        Ok(Hmac { inner, outer })
+    }
+
+    #[inline]
+    fn update_bytes(&mut self, data: &[u8]) {
+        self.inner.update_bytes(data);
+    }
+
+    #[inline]
+    fn finalize(self) -> CtOutput<[u8; 32]> {
+        let Hmac { inner, mut outer } = self;
+        outer.update_bytes(&inner.finalize());
+        CtOutput::new(outer.finalize())
+    }
+
+    #[inline]
+    fn verify_slice(self, tag: &[u8]) -> Result<(), MacError> {
+        check(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn verify_truncated_left(self, tag: &[u8]) -> Result<(), MacError> {
+        check_left(&self.finalize().into_bytes(), tag)
+    }
+
+    #[inline]
+    fn output_size() -> usize {
+        32
+    }
+}
+
+impl Clone for Hmac<Sha512_256> {
+    ghost is_clone = { Equal };
+    ghost exact = { always };
+
+    #[inline]
+    fn clone(&self) -> Hmac<Sha512_256> {
+        Hmac { inner: self.inner.clone(), outer: self.outer.clone() }
+    }
+}
+
+/// Doesn't show anything of the key or the text.
+impl fmt::Debug for Hmac<Sha512_256> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Hmac<Sha512_256> { ... }")
+    }
+}

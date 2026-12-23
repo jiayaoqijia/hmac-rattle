@@ -1,0 +1,115 @@
+// Copyright 2026 The sha1-rattle Authors
+// Copyright 2026 The sha2-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The interface of a hash function, as in the Rust crate `digest`.
+
+/// A hasher that takes a message in pieces and gives its digest.
+///
+/// Contracts see a hasher by the message that it has got: `after message` is the hasher after that message, in
+/// whatever pieces it came.
+pub trait Digest {
+    /// The digest, as an array of bytes.
+    type Output;
+
+    ghost after: { List ℕ → Self };
+    ghost digest_of: { List ℕ → Self-Output };
+    ghost size: { ℕ };
+
+    /// A hasher that has got nothing yet.
+    fn new() -> Self
+        ensures { result ≡ after [] };
+
+    /// Adds these bytes at the end of the message. `update` does the same for anything that can be seen as bytes.
+    fn update_bytes(&mut self, bytes: &[u8])
+        ensures { (message : List ℕ) → self.old ≡ after message → self.new ≡ after (message ++ bytes.now) };
+
+    /// The digest of the message.
+    fn finalize(self) -> Self::Output
+        ensures { (message : List ℕ) → self ≡ after message → result ≡ digest_of message };
+
+    /// The digest of the message. The hasher is then like a new one.
+    fn finalize_reset(&mut self) -> Self::Output
+        ensures { (message : List ℕ) → self.old ≡ after message → result ≡ digest_of message }
+        ensures fresh { self.new ≡ after [] };
+
+    /// Forgets the message.
+    fn reset(&mut self)
+        ensures { self.new ≡ after [] };
+
+    /// How many bytes a digest has.
+    fn output_size() -> usize
+        ensures { result ≡ size };
+
+    /// A hasher that has got `data`.
+    #[inline]
+    final fn new_with_prefix<T: AsRef<[u8]> + Drop>(data: T) -> Self
+        ensures { (bytes : List ℕ) × T-AsSlice.as_ref_gives «data» bytes × (result ≡ Self-Digest.after bytes) }
+    {
+        let mut hasher = Self::new();
+        hasher.update_bytes(data.as_ref());
+        hasher
+    }
+
+    /// Adds `data` at the end of the message.
+    #[inline]
+    final fn update<T: AsRef<[u8]> + Drop>(&mut self, data: T)
+        ensures {
+            (bytes : List ℕ) × T-AsSlice.as_ref_gives «data» bytes
+            × ((message : List ℕ)
+              → self.old ≡ Self-Digest.after message
+              → self.new ≡ Self-Digest.after (message ++ bytes))
+        }
+    {
+        self.update_bytes(data.as_ref());
+    }
+
+    /// The same for a chain of calls.
+    #[inline]
+    final fn chain_update<T: AsRef<[u8]> + Drop>(mut self, data: T) -> Self
+        ensures {
+            (bytes : List ℕ) × T-AsSlice.as_ref_gives «data» bytes
+            × ((message : List ℕ)
+              → self ≡ Self-Digest.after message
+              → result ≡ Self-Digest.after (message ++ bytes))
+        }
+    {
+        self.update_bytes(data.as_ref());
+        self
+    }
+
+    /// Writes the digest of the message to `out`.
+    #[inline]
+    final fn finalize_into(self, out: &mut Self::Output)
+    where
+        Self::Output: Drop,
+        ensures {
+            (message : List ℕ) → self ≡ Self-Digest.after message → out.new ≡ Self-Digest.digest_of message
+        }
+    {
+        *out = self.finalize();
+    }
+
+    /// Writes the digest of the message to `out`. The hasher is then like a new one.
+    #[inline]
+    final fn finalize_into_reset(&mut self, out: &mut Self::Output)
+    where
+        Self::Output: Drop,
+        ensures {
+            (message : List ℕ) → self.old ≡ Self-Digest.after message → out.new ≡ Self-Digest.digest_of message
+        }
+        ensures fresh { self.new ≡ Self-Digest.after [] }
+    {
+        *out = self.finalize_reset();
+    }
+
+    /// The digest of `data`.
+    #[inline]
+    final fn digest<T: AsRef<[u8]> + Drop>(data: T) -> Self::Output
+        ensures { (bytes : List ℕ) × T-AsSlice.as_ref_gives «data» bytes × (result ≡ Self-Digest.digest_of bytes) }
+    {
+        let mut hasher = Self::new();
+        hasher.update_bytes(data.as_ref());
+        hasher.finalize()
+    }
+}

@@ -1,0 +1,21 @@
+// Copyright 2026 The sha2-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/224 and SHA-512/256, as FIPS 180-4 defines them, with the interface
+//! of the Rust crate `sha2`.
+//!
+//! The hashing itself is that of the copied packages `sha256` and `sha512`, which are proved against FIPS 180-4. The
+//! proofs here say that a hasher gives the digest of the whole message, however it was cut into pieces. They say
+//! nothing of how long it takes, and nothing of how hard it is to find two messages with the same digest.
+
+#![targets("x86_64-linux")]
+#![total]
+
+pub mod block_api;
+mod digest;
+mod hashers256;
+mod hashers512;
+
+pub use digest::Digest;
+pub use hashers256::{Sha224, Sha256};
+pub use hashers512::{Sha384, Sha512, Sha512_224, Sha512_256};

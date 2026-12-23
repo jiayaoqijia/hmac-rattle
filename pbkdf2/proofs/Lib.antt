@@ -1,0 +1,783 @@
+-- Copyright 2026 The scrypt-rattle Authors
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- The answers to the goals that the default tactic leaves. `lemmas/` has the lemmas that they cite. The answers for
+-- each hash function are the same but for the names and the sizes.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.hmac.specs use keyed256, keyed512
+from Rattle.pbkdf2.crate.needs use
+    put-returns-goal,
+    xor-loop-i-init-goal,
+    xor-loop-i-preserved-goal,
+    xor-returns-goal,
+    block_sha224-loop-j-init-goal,
+    block_sha224-loop-j-preserved-goal,
+    block_sha224-returns-goal,
+    impl-EagerHash-for-Sha224-pbkdf2_hmac_into-loop-i-init-goal,
+    impl-EagerHash-for-Sha224-pbkdf2_hmac_into-loop-i-preserved-goal,
+    impl-EagerHash-for-Sha224-pbkdf2_hmac_into-returns-goal,
+    block_sha256-loop-j-init-goal,
+    block_sha256-loop-j-preserved-goal,
+    block_sha256-returns-goal,
+    impl-EagerHash-for-Sha256-pbkdf2_hmac_into-loop-i-init-goal,
+    impl-EagerHash-for-Sha256-pbkdf2_hmac_into-loop-i-preserved-goal,
+    impl-EagerHash-for-Sha256-pbkdf2_hmac_into-returns-goal,
+    block_sha384-loop-j-init-goal,
+    block_sha384-loop-j-preserved-goal,
+    block_sha384-returns-goal,
+    impl-EagerHash-for-Sha384-pbkdf2_hmac_into-loop-i-init-goal,
+    impl-EagerHash-for-Sha384-pbkdf2_hmac_into-loop-i-preserved-goal,
+    impl-EagerHash-for-Sha384-pbkdf2_hmac_into-returns-goal,
+    block_sha512-loop-j-init-goal,
+    block_sha512-loop-j-preserved-goal,
+    block_sha512-returns-goal,
+    impl-EagerHash-for-Sha512-pbkdf2_hmac_into-loop-i-init-goal,
+    impl-EagerHash-for-Sha512-pbkdf2_hmac_into-loop-i-preserved-goal,
+    impl-EagerHash-for-Sha512-pbkdf2_hmac_into-returns-goal,
+    block_sha512_224-loop-j-init-goal,
+    block_sha512_224-loop-j-preserved-goal,
+    block_sha512_224-returns-goal,
+    impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-loop-i-init-goal,
+    impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-loop-i-preserved-goal,
+    impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-returns-goal,
+    block_sha512_256-loop-j-init-goal,
+    block_sha512_256-loop-j-preserved-goal,
+    block_sha512_256-returns-goal,
+    impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-loop-i-init-goal,
+    impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-loop-i-preserved-goal,
+    impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-returns-goal
+from Rattle.pbkdf2.specs.Lemmas.Lists use
+    f-next, f-one, f-zero, put-is, u-next, wrapped-next, xor-done, xor-none, xor-step
+from Rattle.pbkdf2.specs.Lemmas.Sizes use
+    blocks-step-28, blocks-step-32, blocks-step-48, blocks-step-64, derived-is-rfc-28, derived-is-rfc-32,
+    derived-is-rfc-48, derived-is-rfc-64, part-derived-28, part-derived-32, part-derived-48, part-derived-64,
+    whole-derived-28, whole-derived-32, whole-derived-48, whole-derived-64, wrapped-none-28, wrapped-none-32,
+    wrapped-none-48, wrapped-none-64
+from Rattle.pbkdf2.specs.Crate use derived, wrapped_blocks
+from Rattle.pbkdf2.specs.Internal use paste
+from Rattle.pbkdf2.specs.Rfc use f, prf_of, u, xor
+from Rattle.pbkdf2.specs use
+    iv224, iv256, iv384, iv512, iv512_224, iv512_256, sha224, sha256, sha384, sha512, sha512_224, sha512_256
+from native.List use length, length-replicate, length-set, replicate
+from std.List use List, [], append-nil, append_assoc, ◌++◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+pub put-returns {𝓁} : put-returns-goal {𝓁}
+put-returns known =
+    known.end-target
+    ∙ put-is known.args.target.old known.args.source.now known.borrow-split_at_mut.new
+        known.split_at_mut.result.0.old known.split_at_mut.result.0.new
+        known.split_at_mut.result.1.old known.split_at_mut.result.1.new
+        known.split_at_mut-2.result.0.new known.split_at_mut-2.result.1.old
+        known.split_at_mut-2.result.1.new known.args.at known.len.result known.len.ensures.value
+        known.split_at_mut.ensures.front known.split_at_mut.ensures.rest
+        known.split_at_mut.ensures.writes_back known.end-value-2.0 known.split_at_mut-2.ensures.rest
+        (known.end-value-2.1.0 ∙ known.split_at_mut-2.ensures.writes_back)
+        (known.end-value.0 ∙ known.copy_from_slice.ensures.value) known.end-value.1.0
+
+-- ---- The exclusive or
+
+pub xor-loop-i-init {𝓁} : xor-loop-i-init-goal {𝓁}
+xor-loop-i-init g known = (omega, length-replicate g.N 0, xor-none (replicate g.N 0) known.args.x.now known.args.y.now)
+
+pub xor-loop-i-preserved {𝓁} : xor-loop-i-preserved-goal {𝓁}
+xor-loop-i-preserved g known =
+    (omega (known.loop-i-test.is, known.i.is),
+      length-set known.loop-i.out known.loop-i.i _ ∙ known.loop-i.invariant.1,
+      rw known.i.is
+        (xor-step known.loop-i.out known.args.x.now known.args.y.now known.loop-i.i known.element-x.value
+          known.element-y.value (omega (known.loop-i-test.is, known.loop-i.invariant.1)) known.element-x.is
+          known.element-y.is known.loop-i.invariant.2))
+
+pub xor-returns {𝓁} : xor-returns-goal {𝓁}
+xor-returns g known =
+    xor-done known.loop-i.out known.args.x.now known.args.y.now known.loop-i.i
+      (omega (known.loop-i-test.is, known.loop-i.invariant.1)) (omega (known.loop-i-test.is, known.ranges.x-length))
+      (omega (known.loop-i-test.is, known.ranges.y-length)) known.loop-i.invariant.2
+
+-- ---- HMAC with Sha224
+
+pub block_sha224-loop-j-init {𝓁} : block_sha224-loop-j-init-goal {𝓁}
+unfolding u
+block_sha224-loop-j-init known =
+    (omega, inr refl,
+      λ P keyed.
+        let S : List ℕ = known.args.salt.now in
+        let start : known.clone-first.result ≡ keyed256 iv224 sha224 64 P [] = known.clone-first.ensures.value ∙ keyed in
+        let first : known.into_bytes-last.result ≡ u (prf_of sha224 64) P S known.args.i 1 =
+          known.into_bytes-last.ensures.value
+          ∙ known.finalize.ensures.value P _
+              (known.update_bytes-2.ensures.value P _ (known.update_bytes.ensures.value P [] start))
+          ∙ ap (λ number. (prf_of sha224 64) P (S ++ number)) known.to_be_bytes.ensures.value in
+          (first ∙ sym (f-one (prf_of sha224 64) P S known.args.i), first))
+
+pub block_sha224-loop-j-preserved {𝓁} : block_sha224-loop-j-preserved-goal {𝓁}
+block_sha224-loop-j-preserved known =
+    let j : ℕ = known.loop-j.j in
+    let up : known.j.result ≡ suc j = omega known.j.is in
+      (omega known.j.is, inl (omega (known.loop-j-test.is, known.j.is)),
+        λ P keyed.
+          let S : List ℕ = known.args.salt.now in
+          let held = known.loop-j.invariant.2 P keyed in
+          let start : known.clone-next.result ≡ keyed256 iv224 sha224 64 P [] = known.clone-next.ensures.value ∙ keyed in
+          let next : known.into_bytes-last-2.result ≡ u (prf_of sha224 64) P S known.args.i (suc j) =
+            known.into_bytes-last-2.ensures.value
+            ∙ known.finalize-2.ensures.value P _ (known.update_bytes-3.ensures.value P [] start)
+            ∙ ap ((prf_of sha224 64) P) held.1
+            ∙ sym (u-next (prf_of sha224 64) P S known.args.i j) in
+            rw up
+              (known.xor-sum.ensures.value
+                ∙ (λ k. xor (held.0 k) (next k))
+                ∙ sym (f-next (prf_of sha224 64) P S j known.args.i known.loop-j.invariant.0),
+                next))
+
+pub block_sha224-returns {𝓁} : block_sha224-returns-goal {𝓁}
+block_sha224-returns known P keyed =
+    let S : List ℕ = known.args.salt.now in
+    let held = known.loop-j.invariant.2 P keyed in
+      elim known.loop-j.invariant.1 [
+        | inl most ↦
+          let same : known.loop-j.j ≡ known.args.rounds = omega (most, known.loop-j-test.is) in
+            held.0 ∙ ap (λ c. f (prf_of sha224 64) P S c known.args.i) same
+        | inr one ↦
+          let cases : (known.args.rounds ≡ 1) ⊎ (known.args.rounds ≡ 0) = omega (one, known.loop-j-test.is) in
+            elim cases [
+              | inl once ↦ held.0 ∙ ap (λ c. f (prf_of sha224 64) P S c known.args.i) (one ∙ sym once)
+              | inr never ↦
+                held.0 ∙ ap (λ c. f (prf_of sha224 64) P S c known.args.i) one ∙ sym (f-zero (prf_of sha224 64) P S known.args.i)
+                ∙ ap (λ c. f (prf_of sha224 64) P S c known.args.i) (sym never)
+            ]
+      ]
+
+pub impl-EagerHash-for-Sha224-pbkdf2_hmac_into-loop-i-init {𝓁} : impl-EagerHash-for-Sha224-pbkdf2_hmac_into-loop-i-init-goal {𝓁}
+impl-EagerHash-for-Sha224-pbkdf2_hmac_into-loop-i-init known =
+    (omega, sym known.len-len.ensures.value,
+      wrapped-none-28 (prf_of sha224 64) known.args.password.now known.args.salt.now known.args.res.old known.args.rounds)
+
+pub impl-EagerHash-for-Sha224-pbkdf2_hmac_into-loop-i-preserved {𝓁} : impl-EagerHash-for-Sha224-pbkdf2_hmac_into-loop-i-preserved-goal {𝓁}
+impl-EagerHash-for-Sha224-pbkdf2_hmac_into-loop-i-preserved known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let i : ℕ = known.loop-i.i in
+    let keyed : known.unwrap-keyed.result ≡ keyed256 iv224 sha224 64 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let is_t : known.block_sha224-t.result ≡ f (prf_of sha224 64) P S c ((i + 1) % 2 ^ 32) =
+      known.block_sha224-t.ensures.value P keyed ∙ ap (f (prf_of sha224 64) P S c) known.number.ensures.value in
+      (omega (known.loop-i-test.is, known.i.is), known.borrow-put.length ∙ known.loop-i.invariant.1,
+        rw known.i.is
+          (blocks-step-28 known.loop-i.res known.borrow-put.new known.block_sha224-t.result (wrapped_blocks (prf_of sha224 64) P S c i) i
+            known.block_sha224-t.range-length (omega (known.loop-i-test.is, known.full.is, known.loop-i.invariant.1))
+            known.loop-i.invariant.2 known.put.ensures.value
+          ∙ ap (λ t. wrapped_blocks (prf_of sha224 64) P S c i ++ t) is_t
+          ∙ sym (wrapped-next (prf_of sha224 64) P S c i)))
+
+pub impl-EagerHash-for-Sha224-pbkdf2_hmac_into-returns {𝓁} : impl-EagerHash-for-Sha224-pbkdf2_hmac_into-returns-goal {𝓁}
+impl-EagerHash-for-Sha224-pbkdf2_hmac_into-returns known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let len : ℕ = known.len-len.result in
+    let i : ℕ = known.loop-i.i in
+    let all : i ≡ known.full.result = omega (known.loop-i.invariant.0, known.loop-i-test.is) in
+    let keyed : known.unwrap-keyed.result ≡ keyed256 iv224 sha224 64 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let any : known.args.res.new ≡ derived (prf_of sha224 64) 28 P S c (length known.args.res.old) =
+      rw (← known.len-len.ensures.value, known.end-res)
+        (elim known.if-rest-gt0.branch [
+          | inl way ↦
+            way.res-is
+            ∙ part-derived-28 (prf_of sha224 64) P S known.loop-i.res way.borrow-put-then-rest-gt0.new way.block_sha224-t-then-rest-gt0.result c
+                len i known.rest.result known.loop-i.invariant.1 way.block_sha224-t-then-rest-gt0.range-length
+                (omega (way.if-rest-gt0.is, known.rest.is, all))
+                (omega (known.full.is, all))
+                (omega (known.rest.is, all))
+                known.loop-i.invariant.2
+                (way.block_sha224-t-then-rest-gt0.ensures.value P keyed
+                ∙ ap (f (prf_of sha224 64) P S c) way.number-then-rest-gt0.ensures.value
+                ∙ ap (λ n. f (prf_of sha224 64) P S c ((n + 1) % 2 ^ 32)) (sym all))
+                (way.put-then-rest-gt0.ensures.value
+                ∙ (λ k. paste (28 * sym all k) known.loop-i.res (way.split_at.ensures.front k)))
+          | inr way ↦
+            way.res-is
+            ∙ whole-derived-28 (prf_of sha224 64) P S known.loop-i.res c len i known.loop-i.invariant.1
+                (omega (way.if-rest-gt0.is, known.rest.is, known.full.is, all)) known.loop-i.invariant.2
+        ]) in
+      record {
+        rfc = λ short. any ∙ derived-is-rfc-28 (prf_of sha224 64) P S c (length known.args.res.old) short;
+        any = any;
+      }
+
+-- ---- HMAC with Sha256
+
+pub block_sha256-loop-j-init {𝓁} : block_sha256-loop-j-init-goal {𝓁}
+unfolding u
+block_sha256-loop-j-init known =
+    (omega, inr refl,
+      λ P keyed.
+        let S : List ℕ = known.args.salt.now in
+        let start : known.clone-first.result ≡ keyed256 iv256 sha256 64 P [] = known.clone-first.ensures.value ∙ keyed in
+        let first : known.into_bytes-last.result ≡ u (prf_of sha256 64) P S known.args.i 1 =
+          known.into_bytes-last.ensures.value
+          ∙ known.finalize.ensures.value P _
+              (known.update_bytes-2.ensures.value P _ (known.update_bytes.ensures.value P [] start))
+          ∙ ap (λ number. (prf_of sha256 64) P (S ++ number)) known.to_be_bytes.ensures.value in
+          (first ∙ sym (f-one (prf_of sha256 64) P S known.args.i), first))
+
+pub block_sha256-loop-j-preserved {𝓁} : block_sha256-loop-j-preserved-goal {𝓁}
+block_sha256-loop-j-preserved known =
+    let j : ℕ = known.loop-j.j in
+    let up : known.j.result ≡ suc j = omega known.j.is in
+      (omega known.j.is, inl (omega (known.loop-j-test.is, known.j.is)),
+        λ P keyed.
+          let S : List ℕ = known.args.salt.now in
+          let held = known.loop-j.invariant.2 P keyed in
+          let start : known.clone-next.result ≡ keyed256 iv256 sha256 64 P [] = known.clone-next.ensures.value ∙ keyed in
+          let next : known.into_bytes-last-2.result ≡ u (prf_of sha256 64) P S known.args.i (suc j) =
+            known.into_bytes-last-2.ensures.value
+            ∙ known.finalize-2.ensures.value P _ (known.update_bytes-3.ensures.value P [] start)
+            ∙ ap ((prf_of sha256 64) P) held.1
+            ∙ sym (u-next (prf_of sha256 64) P S known.args.i j) in
+            rw up
+              (known.xor-sum.ensures.value
+                ∙ (λ k. xor (held.0 k) (next k))
+                ∙ sym (f-next (prf_of sha256 64) P S j known.args.i known.loop-j.invariant.0),
+                next))
+
+pub block_sha256-returns {𝓁} : block_sha256-returns-goal {𝓁}
+block_sha256-returns known P keyed =
+    let S : List ℕ = known.args.salt.now in
+    let held = known.loop-j.invariant.2 P keyed in
+      elim known.loop-j.invariant.1 [
+        | inl most ↦
+          let same : known.loop-j.j ≡ known.args.rounds = omega (most, known.loop-j-test.is) in
+            held.0 ∙ ap (λ c. f (prf_of sha256 64) P S c known.args.i) same
+        | inr one ↦
+          let cases : (known.args.rounds ≡ 1) ⊎ (known.args.rounds ≡ 0) = omega (one, known.loop-j-test.is) in
+            elim cases [
+              | inl once ↦ held.0 ∙ ap (λ c. f (prf_of sha256 64) P S c known.args.i) (one ∙ sym once)
+              | inr never ↦
+                held.0 ∙ ap (λ c. f (prf_of sha256 64) P S c known.args.i) one ∙ sym (f-zero (prf_of sha256 64) P S known.args.i)
+                ∙ ap (λ c. f (prf_of sha256 64) P S c known.args.i) (sym never)
+            ]
+      ]
+
+pub impl-EagerHash-for-Sha256-pbkdf2_hmac_into-loop-i-init {𝓁} : impl-EagerHash-for-Sha256-pbkdf2_hmac_into-loop-i-init-goal {𝓁}
+impl-EagerHash-for-Sha256-pbkdf2_hmac_into-loop-i-init known =
+    (omega, sym known.len-len.ensures.value,
+      wrapped-none-32 (prf_of sha256 64) known.args.password.now known.args.salt.now known.args.res.old known.args.rounds)
+
+pub impl-EagerHash-for-Sha256-pbkdf2_hmac_into-loop-i-preserved {𝓁} : impl-EagerHash-for-Sha256-pbkdf2_hmac_into-loop-i-preserved-goal {𝓁}
+impl-EagerHash-for-Sha256-pbkdf2_hmac_into-loop-i-preserved known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let i : ℕ = known.loop-i.i in
+    let keyed : known.unwrap-keyed.result ≡ keyed256 iv256 sha256 64 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let is_t : known.block_sha256-t.result ≡ f (prf_of sha256 64) P S c ((i + 1) % 2 ^ 32) =
+      known.block_sha256-t.ensures.value P keyed ∙ ap (f (prf_of sha256 64) P S c) known.number.ensures.value in
+      (omega (known.loop-i-test.is, known.i.is), known.borrow-put.length ∙ known.loop-i.invariant.1,
+        rw known.i.is
+          (blocks-step-32 known.loop-i.res known.borrow-put.new known.block_sha256-t.result (wrapped_blocks (prf_of sha256 64) P S c i) i
+            known.block_sha256-t.range-length (omega (known.loop-i-test.is, known.full.is, known.loop-i.invariant.1))
+            known.loop-i.invariant.2 known.put.ensures.value
+          ∙ ap (λ t. wrapped_blocks (prf_of sha256 64) P S c i ++ t) is_t
+          ∙ sym (wrapped-next (prf_of sha256 64) P S c i)))
+
+pub impl-EagerHash-for-Sha256-pbkdf2_hmac_into-returns {𝓁} : impl-EagerHash-for-Sha256-pbkdf2_hmac_into-returns-goal {𝓁}
+impl-EagerHash-for-Sha256-pbkdf2_hmac_into-returns known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let len : ℕ = known.len-len.result in
+    let i : ℕ = known.loop-i.i in
+    let all : i ≡ known.full.result = omega (known.loop-i.invariant.0, known.loop-i-test.is) in
+    let keyed : known.unwrap-keyed.result ≡ keyed256 iv256 sha256 64 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let any : known.args.res.new ≡ derived (prf_of sha256 64) 32 P S c (length known.args.res.old) =
+      rw (← known.len-len.ensures.value, known.end-res)
+        (elim known.if-rest-gt0.branch [
+          | inl way ↦
+            way.res-is
+            ∙ part-derived-32 (prf_of sha256 64) P S known.loop-i.res way.borrow-put-then-rest-gt0.new way.block_sha256-t-then-rest-gt0.result c
+                len i known.rest.result known.loop-i.invariant.1 way.block_sha256-t-then-rest-gt0.range-length
+                (omega (way.if-rest-gt0.is, known.rest.is, all))
+                (omega (known.full.is, all))
+                (omega (known.rest.is, all))
+                known.loop-i.invariant.2
+                (way.block_sha256-t-then-rest-gt0.ensures.value P keyed
+                ∙ ap (f (prf_of sha256 64) P S c) way.number-then-rest-gt0.ensures.value
+                ∙ ap (λ n. f (prf_of sha256 64) P S c ((n + 1) % 2 ^ 32)) (sym all))
+                (way.put-then-rest-gt0.ensures.value
+                ∙ (λ k. paste (32 * sym all k) known.loop-i.res (way.split_at.ensures.front k)))
+          | inr way ↦
+            way.res-is
+            ∙ whole-derived-32 (prf_of sha256 64) P S known.loop-i.res c len i known.loop-i.invariant.1
+                (omega (way.if-rest-gt0.is, known.rest.is, known.full.is, all)) known.loop-i.invariant.2
+        ]) in
+      record {
+        rfc = λ short. any ∙ derived-is-rfc-32 (prf_of sha256 64) P S c (length known.args.res.old) short;
+        any = any;
+      }
+
+-- ---- HMAC with Sha384
+
+pub block_sha384-loop-j-init {𝓁} : block_sha384-loop-j-init-goal {𝓁}
+unfolding u
+block_sha384-loop-j-init known =
+    (omega, inr refl,
+      λ P keyed.
+        let S : List ℕ = known.args.salt.now in
+        let start : known.clone-first.result ≡ keyed512 iv384 sha384 128 P [] = known.clone-first.ensures.value ∙ keyed in
+        let first : known.into_bytes-last.result ≡ u (prf_of sha384 128) P S known.args.i 1 =
+          known.into_bytes-last.ensures.value
+          ∙ known.finalize.ensures.value P _
+              (known.update_bytes-2.ensures.value P _ (known.update_bytes.ensures.value P [] start))
+          ∙ ap (λ number. (prf_of sha384 128) P (S ++ number)) known.to_be_bytes.ensures.value in
+          (first ∙ sym (f-one (prf_of sha384 128) P S known.args.i), first))
+
+pub block_sha384-loop-j-preserved {𝓁} : block_sha384-loop-j-preserved-goal {𝓁}
+block_sha384-loop-j-preserved known =
+    let j : ℕ = known.loop-j.j in
+    let up : known.j.result ≡ suc j = omega known.j.is in
+      (omega known.j.is, inl (omega (known.loop-j-test.is, known.j.is)),
+        λ P keyed.
+          let S : List ℕ = known.args.salt.now in
+          let held = known.loop-j.invariant.2 P keyed in
+          let start : known.clone-next.result ≡ keyed512 iv384 sha384 128 P [] = known.clone-next.ensures.value ∙ keyed in
+          let next : known.into_bytes-last-2.result ≡ u (prf_of sha384 128) P S known.args.i (suc j) =
+            known.into_bytes-last-2.ensures.value
+            ∙ known.finalize-2.ensures.value P _ (known.update_bytes-3.ensures.value P [] start)
+            ∙ ap ((prf_of sha384 128) P) held.1
+            ∙ sym (u-next (prf_of sha384 128) P S known.args.i j) in
+            rw up
+              (known.xor-sum.ensures.value
+                ∙ (λ k. xor (held.0 k) (next k))
+                ∙ sym (f-next (prf_of sha384 128) P S j known.args.i known.loop-j.invariant.0),
+                next))
+
+pub block_sha384-returns {𝓁} : block_sha384-returns-goal {𝓁}
+block_sha384-returns known P keyed =
+    let S : List ℕ = known.args.salt.now in
+    let held = known.loop-j.invariant.2 P keyed in
+      elim known.loop-j.invariant.1 [
+        | inl most ↦
+          let same : known.loop-j.j ≡ known.args.rounds = omega (most, known.loop-j-test.is) in
+            held.0 ∙ ap (λ c. f (prf_of sha384 128) P S c known.args.i) same
+        | inr one ↦
+          let cases : (known.args.rounds ≡ 1) ⊎ (known.args.rounds ≡ 0) = omega (one, known.loop-j-test.is) in
+            elim cases [
+              | inl once ↦ held.0 ∙ ap (λ c. f (prf_of sha384 128) P S c known.args.i) (one ∙ sym once)
+              | inr never ↦
+                held.0 ∙ ap (λ c. f (prf_of sha384 128) P S c known.args.i) one ∙ sym (f-zero (prf_of sha384 128) P S known.args.i)
+                ∙ ap (λ c. f (prf_of sha384 128) P S c known.args.i) (sym never)
+            ]
+      ]
+
+pub impl-EagerHash-for-Sha384-pbkdf2_hmac_into-loop-i-init {𝓁} : impl-EagerHash-for-Sha384-pbkdf2_hmac_into-loop-i-init-goal {𝓁}
+impl-EagerHash-for-Sha384-pbkdf2_hmac_into-loop-i-init known =
+    (omega, sym known.len-len.ensures.value,
+      wrapped-none-48 (prf_of sha384 128) known.args.password.now known.args.salt.now known.args.res.old known.args.rounds)
+
+pub impl-EagerHash-for-Sha384-pbkdf2_hmac_into-loop-i-preserved {𝓁} : impl-EagerHash-for-Sha384-pbkdf2_hmac_into-loop-i-preserved-goal {𝓁}
+impl-EagerHash-for-Sha384-pbkdf2_hmac_into-loop-i-preserved known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let i : ℕ = known.loop-i.i in
+    let keyed : known.unwrap-keyed.result ≡ keyed512 iv384 sha384 128 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let is_t : known.block_sha384-t.result ≡ f (prf_of sha384 128) P S c ((i + 1) % 2 ^ 32) =
+      known.block_sha384-t.ensures.value P keyed ∙ ap (f (prf_of sha384 128) P S c) known.number.ensures.value in
+      (omega (known.loop-i-test.is, known.i.is), known.borrow-put.length ∙ known.loop-i.invariant.1,
+        rw known.i.is
+          (blocks-step-48 known.loop-i.res known.borrow-put.new known.block_sha384-t.result (wrapped_blocks (prf_of sha384 128) P S c i) i
+            known.block_sha384-t.range-length (omega (known.loop-i-test.is, known.full.is, known.loop-i.invariant.1))
+            known.loop-i.invariant.2 known.put.ensures.value
+          ∙ ap (λ t. wrapped_blocks (prf_of sha384 128) P S c i ++ t) is_t
+          ∙ sym (wrapped-next (prf_of sha384 128) P S c i)))
+
+pub impl-EagerHash-for-Sha384-pbkdf2_hmac_into-returns {𝓁} : impl-EagerHash-for-Sha384-pbkdf2_hmac_into-returns-goal {𝓁}
+impl-EagerHash-for-Sha384-pbkdf2_hmac_into-returns known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let len : ℕ = known.len-len.result in
+    let i : ℕ = known.loop-i.i in
+    let all : i ≡ known.full.result = omega (known.loop-i.invariant.0, known.loop-i-test.is) in
+    let keyed : known.unwrap-keyed.result ≡ keyed512 iv384 sha384 128 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let any : known.args.res.new ≡ derived (prf_of sha384 128) 48 P S c (length known.args.res.old) =
+      rw (← known.len-len.ensures.value, known.end-res)
+        (elim known.if-rest-gt0.branch [
+          | inl way ↦
+            way.res-is
+            ∙ part-derived-48 (prf_of sha384 128) P S known.loop-i.res way.borrow-put-then-rest-gt0.new way.block_sha384-t-then-rest-gt0.result c
+                len i known.rest.result known.loop-i.invariant.1 way.block_sha384-t-then-rest-gt0.range-length
+                (omega (way.if-rest-gt0.is, known.rest.is, all))
+                (omega (known.full.is, all))
+                (omega (known.rest.is, all))
+                known.loop-i.invariant.2
+                (way.block_sha384-t-then-rest-gt0.ensures.value P keyed
+                ∙ ap (f (prf_of sha384 128) P S c) way.number-then-rest-gt0.ensures.value
+                ∙ ap (λ n. f (prf_of sha384 128) P S c ((n + 1) % 2 ^ 32)) (sym all))
+                (way.put-then-rest-gt0.ensures.value
+                ∙ (λ k. paste (48 * sym all k) known.loop-i.res (way.split_at.ensures.front k)))
+          | inr way ↦
+            way.res-is
+            ∙ whole-derived-48 (prf_of sha384 128) P S known.loop-i.res c len i known.loop-i.invariant.1
+                (omega (way.if-rest-gt0.is, known.rest.is, known.full.is, all)) known.loop-i.invariant.2
+        ]) in
+      record {
+        rfc = λ short. any ∙ derived-is-rfc-48 (prf_of sha384 128) P S c (length known.args.res.old) short;
+        any = any;
+      }
+
+-- ---- HMAC with Sha512
+
+pub block_sha512-loop-j-init {𝓁} : block_sha512-loop-j-init-goal {𝓁}
+unfolding u
+block_sha512-loop-j-init known =
+    (omega, inr refl,
+      λ P keyed.
+        let S : List ℕ = known.args.salt.now in
+        let start : known.clone-first.result ≡ keyed512 iv512 sha512 128 P [] = known.clone-first.ensures.value ∙ keyed in
+        let first : known.into_bytes-last.result ≡ u (prf_of sha512 128) P S known.args.i 1 =
+          known.into_bytes-last.ensures.value
+          ∙ known.finalize.ensures.value P _
+              (known.update_bytes-2.ensures.value P _ (known.update_bytes.ensures.value P [] start))
+          ∙ ap (λ number. (prf_of sha512 128) P (S ++ number)) known.to_be_bytes.ensures.value in
+          (first ∙ sym (f-one (prf_of sha512 128) P S known.args.i), first))
+
+pub block_sha512-loop-j-preserved {𝓁} : block_sha512-loop-j-preserved-goal {𝓁}
+block_sha512-loop-j-preserved known =
+    let j : ℕ = known.loop-j.j in
+    let up : known.j.result ≡ suc j = omega known.j.is in
+      (omega known.j.is, inl (omega (known.loop-j-test.is, known.j.is)),
+        λ P keyed.
+          let S : List ℕ = known.args.salt.now in
+          let held = known.loop-j.invariant.2 P keyed in
+          let start : known.clone-next.result ≡ keyed512 iv512 sha512 128 P [] = known.clone-next.ensures.value ∙ keyed in
+          let next : known.into_bytes-last-2.result ≡ u (prf_of sha512 128) P S known.args.i (suc j) =
+            known.into_bytes-last-2.ensures.value
+            ∙ known.finalize-2.ensures.value P _ (known.update_bytes-3.ensures.value P [] start)
+            ∙ ap ((prf_of sha512 128) P) held.1
+            ∙ sym (u-next (prf_of sha512 128) P S known.args.i j) in
+            rw up
+              (known.xor-sum.ensures.value
+                ∙ (λ k. xor (held.0 k) (next k))
+                ∙ sym (f-next (prf_of sha512 128) P S j known.args.i known.loop-j.invariant.0),
+                next))
+
+pub block_sha512-returns {𝓁} : block_sha512-returns-goal {𝓁}
+block_sha512-returns known P keyed =
+    let S : List ℕ = known.args.salt.now in
+    let held = known.loop-j.invariant.2 P keyed in
+      elim known.loop-j.invariant.1 [
+        | inl most ↦
+          let same : known.loop-j.j ≡ known.args.rounds = omega (most, known.loop-j-test.is) in
+            held.0 ∙ ap (λ c. f (prf_of sha512 128) P S c known.args.i) same
+        | inr one ↦
+          let cases : (known.args.rounds ≡ 1) ⊎ (known.args.rounds ≡ 0) = omega (one, known.loop-j-test.is) in
+            elim cases [
+              | inl once ↦ held.0 ∙ ap (λ c. f (prf_of sha512 128) P S c known.args.i) (one ∙ sym once)
+              | inr never ↦
+                held.0 ∙ ap (λ c. f (prf_of sha512 128) P S c known.args.i) one ∙ sym (f-zero (prf_of sha512 128) P S known.args.i)
+                ∙ ap (λ c. f (prf_of sha512 128) P S c known.args.i) (sym never)
+            ]
+      ]
+
+pub impl-EagerHash-for-Sha512-pbkdf2_hmac_into-loop-i-init {𝓁} : impl-EagerHash-for-Sha512-pbkdf2_hmac_into-loop-i-init-goal {𝓁}
+impl-EagerHash-for-Sha512-pbkdf2_hmac_into-loop-i-init known =
+    (omega, sym known.len-len.ensures.value,
+      wrapped-none-64 (prf_of sha512 128) known.args.password.now known.args.salt.now known.args.res.old known.args.rounds)
+
+pub impl-EagerHash-for-Sha512-pbkdf2_hmac_into-loop-i-preserved {𝓁} : impl-EagerHash-for-Sha512-pbkdf2_hmac_into-loop-i-preserved-goal {𝓁}
+impl-EagerHash-for-Sha512-pbkdf2_hmac_into-loop-i-preserved known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let i : ℕ = known.loop-i.i in
+    let keyed : known.unwrap-keyed.result ≡ keyed512 iv512 sha512 128 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let is_t : known.block_sha512-t.result ≡ f (prf_of sha512 128) P S c ((i + 1) % 2 ^ 32) =
+      known.block_sha512-t.ensures.value P keyed ∙ ap (f (prf_of sha512 128) P S c) known.number.ensures.value in
+      (omega (known.loop-i-test.is, known.i.is), known.borrow-put.length ∙ known.loop-i.invariant.1,
+        rw known.i.is
+          (blocks-step-64 known.loop-i.res known.borrow-put.new known.block_sha512-t.result (wrapped_blocks (prf_of sha512 128) P S c i) i
+            known.block_sha512-t.range-length (omega (known.loop-i-test.is, known.full.is, known.loop-i.invariant.1))
+            known.loop-i.invariant.2 known.put.ensures.value
+          ∙ ap (λ t. wrapped_blocks (prf_of sha512 128) P S c i ++ t) is_t
+          ∙ sym (wrapped-next (prf_of sha512 128) P S c i)))
+
+pub impl-EagerHash-for-Sha512-pbkdf2_hmac_into-returns {𝓁} : impl-EagerHash-for-Sha512-pbkdf2_hmac_into-returns-goal {𝓁}
+impl-EagerHash-for-Sha512-pbkdf2_hmac_into-returns known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let len : ℕ = known.len-len.result in
+    let i : ℕ = known.loop-i.i in
+    let all : i ≡ known.full.result = omega (known.loop-i.invariant.0, known.loop-i-test.is) in
+    let keyed : known.unwrap-keyed.result ≡ keyed512 iv512 sha512 128 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let any : known.args.res.new ≡ derived (prf_of sha512 128) 64 P S c (length known.args.res.old) =
+      rw (← known.len-len.ensures.value, known.end-res)
+        (elim known.if-rest-gt0.branch [
+          | inl way ↦
+            way.res-is
+            ∙ part-derived-64 (prf_of sha512 128) P S known.loop-i.res way.borrow-put-then-rest-gt0.new way.block_sha512-t-then-rest-gt0.result c
+                len i known.rest.result known.loop-i.invariant.1 way.block_sha512-t-then-rest-gt0.range-length
+                (omega (way.if-rest-gt0.is, known.rest.is, all))
+                (omega (known.full.is, all))
+                (omega (known.rest.is, all))
+                known.loop-i.invariant.2
+                (way.block_sha512-t-then-rest-gt0.ensures.value P keyed
+                ∙ ap (f (prf_of sha512 128) P S c) way.number-then-rest-gt0.ensures.value
+                ∙ ap (λ n. f (prf_of sha512 128) P S c ((n + 1) % 2 ^ 32)) (sym all))
+                (way.put-then-rest-gt0.ensures.value
+                ∙ (λ k. paste (64 * sym all k) known.loop-i.res (way.split_at.ensures.front k)))
+          | inr way ↦
+            way.res-is
+            ∙ whole-derived-64 (prf_of sha512 128) P S known.loop-i.res c len i known.loop-i.invariant.1
+                (omega (way.if-rest-gt0.is, known.rest.is, known.full.is, all)) known.loop-i.invariant.2
+        ]) in
+      record {
+        rfc = λ short. any ∙ derived-is-rfc-64 (prf_of sha512 128) P S c (length known.args.res.old) short;
+        any = any;
+      }
+
+-- ---- HMAC with Sha512_224
+
+pub block_sha512_224-loop-j-init {𝓁} : block_sha512_224-loop-j-init-goal {𝓁}
+unfolding u
+block_sha512_224-loop-j-init known =
+    (omega, inr refl,
+      λ P keyed.
+        let S : List ℕ = known.args.salt.now in
+        let start : known.clone-first.result ≡ keyed512 iv512_224 sha512_224 128 P [] = known.clone-first.ensures.value ∙ keyed in
+        let first : known.into_bytes-last.result ≡ u (prf_of sha512_224 128) P S known.args.i 1 =
+          known.into_bytes-last.ensures.value
+          ∙ known.finalize.ensures.value P _
+              (known.update_bytes-2.ensures.value P _ (known.update_bytes.ensures.value P [] start))
+          ∙ ap (λ number. (prf_of sha512_224 128) P (S ++ number)) known.to_be_bytes.ensures.value in
+          (first ∙ sym (f-one (prf_of sha512_224 128) P S known.args.i), first))
+
+pub block_sha512_224-loop-j-preserved {𝓁} : block_sha512_224-loop-j-preserved-goal {𝓁}
+block_sha512_224-loop-j-preserved known =
+    let j : ℕ = known.loop-j.j in
+    let up : known.j.result ≡ suc j = omega known.j.is in
+      (omega known.j.is, inl (omega (known.loop-j-test.is, known.j.is)),
+        λ P keyed.
+          let S : List ℕ = known.args.salt.now in
+          let held = known.loop-j.invariant.2 P keyed in
+          let start : known.clone-next.result ≡ keyed512 iv512_224 sha512_224 128 P [] = known.clone-next.ensures.value ∙ keyed in
+          let next : known.into_bytes-last-2.result ≡ u (prf_of sha512_224 128) P S known.args.i (suc j) =
+            known.into_bytes-last-2.ensures.value
+            ∙ known.finalize-2.ensures.value P _ (known.update_bytes-3.ensures.value P [] start)
+            ∙ ap ((prf_of sha512_224 128) P) held.1
+            ∙ sym (u-next (prf_of sha512_224 128) P S known.args.i j) in
+            rw up
+              (known.xor-sum.ensures.value
+                ∙ (λ k. xor (held.0 k) (next k))
+                ∙ sym (f-next (prf_of sha512_224 128) P S j known.args.i known.loop-j.invariant.0),
+                next))
+
+pub block_sha512_224-returns {𝓁} : block_sha512_224-returns-goal {𝓁}
+block_sha512_224-returns known P keyed =
+    let S : List ℕ = known.args.salt.now in
+    let held = known.loop-j.invariant.2 P keyed in
+      elim known.loop-j.invariant.1 [
+        | inl most ↦
+          let same : known.loop-j.j ≡ known.args.rounds = omega (most, known.loop-j-test.is) in
+            held.0 ∙ ap (λ c. f (prf_of sha512_224 128) P S c known.args.i) same
+        | inr one ↦
+          let cases : (known.args.rounds ≡ 1) ⊎ (known.args.rounds ≡ 0) = omega (one, known.loop-j-test.is) in
+            elim cases [
+              | inl once ↦ held.0 ∙ ap (λ c. f (prf_of sha512_224 128) P S c known.args.i) (one ∙ sym once)
+              | inr never ↦
+                held.0 ∙ ap (λ c. f (prf_of sha512_224 128) P S c known.args.i) one ∙ sym (f-zero (prf_of sha512_224 128) P S known.args.i)
+                ∙ ap (λ c. f (prf_of sha512_224 128) P S c known.args.i) (sym never)
+            ]
+      ]
+
+pub impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-loop-i-init {𝓁} : impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-loop-i-init-goal {𝓁}
+impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-loop-i-init known =
+    (omega, sym known.len-len.ensures.value,
+      wrapped-none-28 (prf_of sha512_224 128) known.args.password.now known.args.salt.now known.args.res.old known.args.rounds)
+
+pub impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-loop-i-preserved {𝓁} : impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-loop-i-preserved-goal {𝓁}
+impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-loop-i-preserved known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let i : ℕ = known.loop-i.i in
+    let keyed : known.unwrap-keyed.result ≡ keyed512 iv512_224 sha512_224 128 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let is_t : known.block_sha512_224-t.result ≡ f (prf_of sha512_224 128) P S c ((i + 1) % 2 ^ 32) =
+      known.block_sha512_224-t.ensures.value P keyed ∙ ap (f (prf_of sha512_224 128) P S c) known.number.ensures.value in
+      (omega (known.loop-i-test.is, known.i.is), known.borrow-put.length ∙ known.loop-i.invariant.1,
+        rw known.i.is
+          (blocks-step-28 known.loop-i.res known.borrow-put.new known.block_sha512_224-t.result (wrapped_blocks (prf_of sha512_224 128) P S c i) i
+            known.block_sha512_224-t.range-length (omega (known.loop-i-test.is, known.full.is, known.loop-i.invariant.1))
+            known.loop-i.invariant.2 known.put.ensures.value
+          ∙ ap (λ t. wrapped_blocks (prf_of sha512_224 128) P S c i ++ t) is_t
+          ∙ sym (wrapped-next (prf_of sha512_224 128) P S c i)))
+
+pub impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-returns {𝓁} : impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-returns-goal {𝓁}
+impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-returns known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let len : ℕ = known.len-len.result in
+    let i : ℕ = known.loop-i.i in
+    let all : i ≡ known.full.result = omega (known.loop-i.invariant.0, known.loop-i-test.is) in
+    let keyed : known.unwrap-keyed.result ≡ keyed512 iv512_224 sha512_224 128 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let any : known.args.res.new ≡ derived (prf_of sha512_224 128) 28 P S c (length known.args.res.old) =
+      rw (← known.len-len.ensures.value, known.end-res)
+        (elim known.if-rest-gt0.branch [
+          | inl way ↦
+            way.res-is
+            ∙ part-derived-28 (prf_of sha512_224 128) P S known.loop-i.res way.borrow-put-then-rest-gt0.new way.block_sha512_224-t-then-rest-gt0.result c
+                len i known.rest.result known.loop-i.invariant.1 way.block_sha512_224-t-then-rest-gt0.range-length
+                (omega (way.if-rest-gt0.is, known.rest.is, all))
+                (omega (known.full.is, all))
+                (omega (known.rest.is, all))
+                known.loop-i.invariant.2
+                (way.block_sha512_224-t-then-rest-gt0.ensures.value P keyed
+                ∙ ap (f (prf_of sha512_224 128) P S c) way.number-then-rest-gt0.ensures.value
+                ∙ ap (λ n. f (prf_of sha512_224 128) P S c ((n + 1) % 2 ^ 32)) (sym all))
+                (way.put-then-rest-gt0.ensures.value
+                ∙ (λ k. paste (28 * sym all k) known.loop-i.res (way.split_at.ensures.front k)))
+          | inr way ↦
+            way.res-is
+            ∙ whole-derived-28 (prf_of sha512_224 128) P S known.loop-i.res c len i known.loop-i.invariant.1
+                (omega (way.if-rest-gt0.is, known.rest.is, known.full.is, all)) known.loop-i.invariant.2
+        ]) in
+      record {
+        rfc = λ short. any ∙ derived-is-rfc-28 (prf_of sha512_224 128) P S c (length known.args.res.old) short;
+        any = any;
+      }
+
+-- ---- HMAC with Sha512_256
+
+pub block_sha512_256-loop-j-init {𝓁} : block_sha512_256-loop-j-init-goal {𝓁}
+unfolding u
+block_sha512_256-loop-j-init known =
+    (omega, inr refl,
+      λ P keyed.
+        let S : List ℕ = known.args.salt.now in
+        let start : known.clone-first.result ≡ keyed512 iv512_256 sha512_256 128 P [] = known.clone-first.ensures.value ∙ keyed in
+        let first : known.into_bytes-last.result ≡ u (prf_of sha512_256 128) P S known.args.i 1 =
+          known.into_bytes-last.ensures.value
+          ∙ known.finalize.ensures.value P _
+              (known.update_bytes-2.ensures.value P _ (known.update_bytes.ensures.value P [] start))
+          ∙ ap (λ number. (prf_of sha512_256 128) P (S ++ number)) known.to_be_bytes.ensures.value in
+          (first ∙ sym (f-one (prf_of sha512_256 128) P S known.args.i), first))
+
+pub block_sha512_256-loop-j-preserved {𝓁} : block_sha512_256-loop-j-preserved-goal {𝓁}
+block_sha512_256-loop-j-preserved known =
+    let j : ℕ = known.loop-j.j in
+    let up : known.j.result ≡ suc j = omega known.j.is in
+      (omega known.j.is, inl (omega (known.loop-j-test.is, known.j.is)),
+        λ P keyed.
+          let S : List ℕ = known.args.salt.now in
+          let held = known.loop-j.invariant.2 P keyed in
+          let start : known.clone-next.result ≡ keyed512 iv512_256 sha512_256 128 P [] = known.clone-next.ensures.value ∙ keyed in
+          let next : known.into_bytes-last-2.result ≡ u (prf_of sha512_256 128) P S known.args.i (suc j) =
+            known.into_bytes-last-2.ensures.value
+            ∙ known.finalize-2.ensures.value P _ (known.update_bytes-3.ensures.value P [] start)
+            ∙ ap ((prf_of sha512_256 128) P) held.1
+            ∙ sym (u-next (prf_of sha512_256 128) P S known.args.i j) in
+            rw up
+              (known.xor-sum.ensures.value
+                ∙ (λ k. xor (held.0 k) (next k))
+                ∙ sym (f-next (prf_of sha512_256 128) P S j known.args.i known.loop-j.invariant.0),
+                next))
+
+pub block_sha512_256-returns {𝓁} : block_sha512_256-returns-goal {𝓁}
+block_sha512_256-returns known P keyed =
+    let S : List ℕ = known.args.salt.now in
+    let held = known.loop-j.invariant.2 P keyed in
+      elim known.loop-j.invariant.1 [
+        | inl most ↦
+          let same : known.loop-j.j ≡ known.args.rounds = omega (most, known.loop-j-test.is) in
+            held.0 ∙ ap (λ c. f (prf_of sha512_256 128) P S c known.args.i) same
+        | inr one ↦
+          let cases : (known.args.rounds ≡ 1) ⊎ (known.args.rounds ≡ 0) = omega (one, known.loop-j-test.is) in
+            elim cases [
+              | inl once ↦ held.0 ∙ ap (λ c. f (prf_of sha512_256 128) P S c known.args.i) (one ∙ sym once)
+              | inr never ↦
+                held.0 ∙ ap (λ c. f (prf_of sha512_256 128) P S c known.args.i) one ∙ sym (f-zero (prf_of sha512_256 128) P S known.args.i)
+                ∙ ap (λ c. f (prf_of sha512_256 128) P S c known.args.i) (sym never)
+            ]
+      ]
+
+pub impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-loop-i-init {𝓁} : impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-loop-i-init-goal {𝓁}
+impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-loop-i-init known =
+    (omega, sym known.len-len.ensures.value,
+      wrapped-none-32 (prf_of sha512_256 128) known.args.password.now known.args.salt.now known.args.res.old known.args.rounds)
+
+pub impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-loop-i-preserved {𝓁} : impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-loop-i-preserved-goal {𝓁}
+impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-loop-i-preserved known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let i : ℕ = known.loop-i.i in
+    let keyed : known.unwrap-keyed.result ≡ keyed512 iv512_256 sha512_256 128 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let is_t : known.block_sha512_256-t.result ≡ f (prf_of sha512_256 128) P S c ((i + 1) % 2 ^ 32) =
+      known.block_sha512_256-t.ensures.value P keyed ∙ ap (f (prf_of sha512_256 128) P S c) known.number.ensures.value in
+      (omega (known.loop-i-test.is, known.i.is), known.borrow-put.length ∙ known.loop-i.invariant.1,
+        rw known.i.is
+          (blocks-step-32 known.loop-i.res known.borrow-put.new known.block_sha512_256-t.result (wrapped_blocks (prf_of sha512_256 128) P S c i) i
+            known.block_sha512_256-t.range-length (omega (known.loop-i-test.is, known.full.is, known.loop-i.invariant.1))
+            known.loop-i.invariant.2 known.put.ensures.value
+          ∙ ap (λ t. wrapped_blocks (prf_of sha512_256 128) P S c i ++ t) is_t
+          ∙ sym (wrapped-next (prf_of sha512_256 128) P S c i)))
+
+pub impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-returns {𝓁} : impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-returns-goal {𝓁}
+impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-returns known =
+    let P : List ℕ = known.args.password.now in
+    let S : List ℕ = known.args.salt.now in
+    let c : ℕ = known.args.rounds in
+    let len : ℕ = known.len-len.result in
+    let i : ℕ = known.loop-i.i in
+    let all : i ≡ known.full.result = omega (known.loop-i.invariant.0, known.loop-i-test.is) in
+    let keyed : known.unwrap-keyed.result ≡ keyed512 iv512_256 sha512_256 128 P [] =
+      let both = rw known.new_from_slice.ensures.value at known.unwrap-keyed.ensures.value in cc both in
+    let any : known.args.res.new ≡ derived (prf_of sha512_256 128) 32 P S c (length known.args.res.old) =
+      rw (← known.len-len.ensures.value, known.end-res)
+        (elim known.if-rest-gt0.branch [
+          | inl way ↦
+            way.res-is
+            ∙ part-derived-32 (prf_of sha512_256 128) P S known.loop-i.res way.borrow-put-then-rest-gt0.new way.block_sha512_256-t-then-rest-gt0.result c
+                len i known.rest.result known.loop-i.invariant.1 way.block_sha512_256-t-then-rest-gt0.range-length
+                (omega (way.if-rest-gt0.is, known.rest.is, all))
+                (omega (known.full.is, all))
+                (omega (known.rest.is, all))
+                known.loop-i.invariant.2
+                (way.block_sha512_256-t-then-rest-gt0.ensures.value P keyed
+                ∙ ap (f (prf_of sha512_256 128) P S c) way.number-then-rest-gt0.ensures.value
+                ∙ ap (λ n. f (prf_of sha512_256 128) P S c ((n + 1) % 2 ^ 32)) (sym all))
+                (way.put-then-rest-gt0.ensures.value
+                ∙ (λ k. paste (32 * sym all k) known.loop-i.res (way.split_at.ensures.front k)))
+          | inr way ↦
+            way.res-is
+            ∙ whole-derived-32 (prf_of sha512_256 128) P S known.loop-i.res c len i known.loop-i.invariant.1
+                (omega (way.if-rest-gt0.is, known.rest.is, known.full.is, all)) known.loop-i.invariant.2
+        ]) in
+      record {
+        rfc = λ short. any ∙ derived-is-rfc-32 (prf_of sha512_256 128) P S c (length known.args.res.old) short;
+        any = any;
+      }

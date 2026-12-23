@@ -1,0 +1,152 @@
+-- Copyright 2026 The scrypt-rattle Authors
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- What each loop keeps, and why it ends.
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌*◌, ◌-◌, ◌≤◌
+from Rattle.hmac.specs use keyed256, keyed512
+from Rattle.pbkdf2.crate.given use
+    xor-given,
+    block_sha224-given,
+    impl-EagerHash-for-Sha224-pbkdf2_hmac_into-given,
+    block_sha256-given,
+    impl-EagerHash-for-Sha256-pbkdf2_hmac_into-given,
+    block_sha384-given,
+    impl-EagerHash-for-Sha384-pbkdf2_hmac_into-given,
+    block_sha512-given,
+    impl-EagerHash-for-Sha512-pbkdf2_hmac_into-given,
+    block_sha512_224-given,
+    impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-given,
+    block_sha512_256-given,
+    impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-given
+use Rattle.pbkdf2.specs as specs
+from native.List use length, take
+from std.List use List, []
+from std.Logic use ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev pub xor {𝓁} : (g : _) → xor-given {𝓁, _} g
+xor g = record {
+  loop-i = λ now.
+    (now.i ≤ g.N) × (length now.out ≡ g.N)
+    × (take now.i now.out ≡ specs.xor (take now.i now.x.now) (take now.i now.y.now));
+  loop-i-measure = λ now. g.N - now.i;
+}
+
+abbrev pub block_sha224 {𝓁} : block_sha224-given {𝓁, _}
+block_sha224 = record {
+  loop-j = λ now.
+    (1 ≤ now.j) × ((now.j ≤ now.rounds) ⊎ (now.j ≡ 1))
+    × ((P : List ℕ) → now.keyed.now ≡ keyed256 specs.iv224 specs.sha224 64 P [] →
+        (now.sum ≡ specs.f (specs.prf_of specs.sha224 64) P now.salt.now now.j now.i)
+        × (now.last ≡ specs.u (specs.prf_of specs.sha224 64) P now.salt.now now.i now.j));
+  loop-j-measure = λ now. now.rounds - now.j;
+}
+
+abbrev pub impl-EagerHash-for-Sha224-pbkdf2_hmac_into {𝓁} : impl-EagerHash-for-Sha224-pbkdf2_hmac_into-given {𝓁, _}
+impl-EagerHash-for-Sha224-pbkdf2_hmac_into = record {
+  loop-i = λ now.
+    (now.i ≤ now.full) × (length now.res.old ≡ now.len)
+    × (take (28 * now.i) now.res.old
+      ≡ specs.wrapped_blocks (specs.prf_of specs.sha224 64) now.password.now now.salt.now now.rounds now.i);
+  loop-i-measure = λ now. now.full - now.i;
+}
+
+abbrev pub block_sha256 {𝓁} : block_sha256-given {𝓁, _}
+block_sha256 = record {
+  loop-j = λ now.
+    (1 ≤ now.j) × ((now.j ≤ now.rounds) ⊎ (now.j ≡ 1))
+    × ((P : List ℕ) → now.keyed.now ≡ keyed256 specs.iv256 specs.sha256 64 P [] →
+        (now.sum ≡ specs.f (specs.prf_of specs.sha256 64) P now.salt.now now.j now.i)
+        × (now.last ≡ specs.u (specs.prf_of specs.sha256 64) P now.salt.now now.i now.j));
+  loop-j-measure = λ now. now.rounds - now.j;
+}
+
+abbrev pub impl-EagerHash-for-Sha256-pbkdf2_hmac_into {𝓁} : impl-EagerHash-for-Sha256-pbkdf2_hmac_into-given {𝓁, _}
+impl-EagerHash-for-Sha256-pbkdf2_hmac_into = record {
+  loop-i = λ now.
+    (now.i ≤ now.full) × (length now.res.old ≡ now.len)
+    × (take (32 * now.i) now.res.old
+      ≡ specs.wrapped_blocks (specs.prf_of specs.sha256 64) now.password.now now.salt.now now.rounds now.i);
+  loop-i-measure = λ now. now.full - now.i;
+}
+
+abbrev pub block_sha384 {𝓁} : block_sha384-given {𝓁, _}
+block_sha384 = record {
+  loop-j = λ now.
+    (1 ≤ now.j) × ((now.j ≤ now.rounds) ⊎ (now.j ≡ 1))
+    × ((P : List ℕ) → now.keyed.now ≡ keyed512 specs.iv384 specs.sha384 128 P [] →
+        (now.sum ≡ specs.f (specs.prf_of specs.sha384 128) P now.salt.now now.j now.i)
+        × (now.last ≡ specs.u (specs.prf_of specs.sha384 128) P now.salt.now now.i now.j));
+  loop-j-measure = λ now. now.rounds - now.j;
+}
+
+abbrev pub impl-EagerHash-for-Sha384-pbkdf2_hmac_into {𝓁} : impl-EagerHash-for-Sha384-pbkdf2_hmac_into-given {𝓁, _}
+impl-EagerHash-for-Sha384-pbkdf2_hmac_into = record {
+  loop-i = λ now.
+    (now.i ≤ now.full) × (length now.res.old ≡ now.len)
+    × (take (48 * now.i) now.res.old
+      ≡ specs.wrapped_blocks (specs.prf_of specs.sha384 128) now.password.now now.salt.now now.rounds now.i);
+  loop-i-measure = λ now. now.full - now.i;
+}
+
+abbrev pub block_sha512 {𝓁} : block_sha512-given {𝓁, _}
+block_sha512 = record {
+  loop-j = λ now.
+    (1 ≤ now.j) × ((now.j ≤ now.rounds) ⊎ (now.j ≡ 1))
+    × ((P : List ℕ) → now.keyed.now ≡ keyed512 specs.iv512 specs.sha512 128 P [] →
+        (now.sum ≡ specs.f (specs.prf_of specs.sha512 128) P now.salt.now now.j now.i)
+        × (now.last ≡ specs.u (specs.prf_of specs.sha512 128) P now.salt.now now.i now.j));
+  loop-j-measure = λ now. now.rounds - now.j;
+}
+
+abbrev pub impl-EagerHash-for-Sha512-pbkdf2_hmac_into {𝓁} : impl-EagerHash-for-Sha512-pbkdf2_hmac_into-given {𝓁, _}
+impl-EagerHash-for-Sha512-pbkdf2_hmac_into = record {
+  loop-i = λ now.
+    (now.i ≤ now.full) × (length now.res.old ≡ now.len)
+    × (take (64 * now.i) now.res.old
+      ≡ specs.wrapped_blocks (specs.prf_of specs.sha512 128) now.password.now now.salt.now now.rounds now.i);
+  loop-i-measure = λ now. now.full - now.i;
+}
+
+abbrev pub block_sha512_224 {𝓁} : block_sha512_224-given {𝓁, _}
+block_sha512_224 = record {
+  loop-j = λ now.
+    (1 ≤ now.j) × ((now.j ≤ now.rounds) ⊎ (now.j ≡ 1))
+    × ((P : List ℕ) → now.keyed.now ≡ keyed512 specs.iv512_224 specs.sha512_224 128 P [] →
+        (now.sum ≡ specs.f (specs.prf_of specs.sha512_224 128) P now.salt.now now.j now.i)
+        × (now.last ≡ specs.u (specs.prf_of specs.sha512_224 128) P now.salt.now now.i now.j));
+  loop-j-measure = λ now. now.rounds - now.j;
+}
+
+abbrev pub impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into {𝓁} : impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into-given {𝓁, _}
+impl-EagerHash-for-Sha512_224-pbkdf2_hmac_into = record {
+  loop-i = λ now.
+    (now.i ≤ now.full) × (length now.res.old ≡ now.len)
+    × (take (28 * now.i) now.res.old
+      ≡ specs.wrapped_blocks (specs.prf_of specs.sha512_224 128) now.password.now now.salt.now now.rounds now.i);
+  loop-i-measure = λ now. now.full - now.i;
+}
+
+abbrev pub block_sha512_256 {𝓁} : block_sha512_256-given {𝓁, _}
+block_sha512_256 = record {
+  loop-j = λ now.
+    (1 ≤ now.j) × ((now.j ≤ now.rounds) ⊎ (now.j ≡ 1))
+    × ((P : List ℕ) → now.keyed.now ≡ keyed512 specs.iv512_256 specs.sha512_256 128 P [] →
+        (now.sum ≡ specs.f (specs.prf_of specs.sha512_256 128) P now.salt.now now.j now.i)
+        × (now.last ≡ specs.u (specs.prf_of specs.sha512_256 128) P now.salt.now now.i now.j));
+  loop-j-measure = λ now. now.rounds - now.j;
+}
+
+abbrev pub impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into {𝓁} : impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into-given {𝓁, _}
+impl-EagerHash-for-Sha512_256-pbkdf2_hmac_into = record {
+  loop-i = λ now.
+    (now.i ≤ now.full) × (length now.res.old ≡ now.len)
+    × (take (32 * now.i) now.res.old
+      ≡ specs.wrapped_blocks (specs.prf_of specs.sha512_256 128) now.password.now now.salt.now now.rounds now.i);
+  loop-i-measure = λ now. now.full - now.i;
+}

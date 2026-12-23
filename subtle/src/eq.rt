@@ -1,0 +1,94 @@
+// Copyright 2026 The subtle-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! `ConstantTimeEq`: equality as a `Choice`.
+
+use crate::choice::Choice;
+
+/// Equality that gives a `Choice`. For the integers it takes the same steps whatever the values.
+pub trait ConstantTimeEq {
+    /// True just when the two are equal.
+    fn ct_eq(&self, other: &Self) -> Choice
+        ensures { (result ≡ true) ↔ (self.now ≡ other.now) };
+
+    /// True just when the two differ.
+    #[inline]
+    fn ct_ne(&self, other: &Self) -> Choice
+        ensures { (result ≡ true) ↔ (self.now ≢ other.now) }
+    {
+        !self.ct_eq(other)
+    }
+}
+
+/// Each pair of elements, with `&` of their choices. Only the lengths decide how many steps it takes.
+#[inline]
+fn all_equal<T: ConstantTimeEq>(left: &[T], right: &[T]) -> Choice
+    ensures { (result ≡ true) ↔ (left.now ≡ right.now) }
+{
+    let len = left.len();
+    if len != right.len() {
+        return Choice::from(0);
+    }
+    let mut x = 1u8;
+    let mut i = 0;
+    while i < len {
+        x &= left[i].ct_eq(&right[i]).unwrap_u8();
+        i += 1;
+    }
+    Choice::from(x)
+}
+
+/// Two slices of different lengths are unequal at once: only the lengths decide that. Slices of one length take the
+/// same steps whatever their elements.
+impl<T: ConstantTimeEq> ConstantTimeEq for &[T] {
+    #[inline]
+    fn ct_eq(&self, other: &&[T]) -> Choice {
+        all_equal(self, other)
+    }
+}
+
+impl<T: ConstantTimeEq, const N: usize> ConstantTimeEq for [T; N] {
+    #[inline]
+    fn ct_eq(&self, other: &[T; N]) -> Choice {
+        all_equal(self, other)
+    }
+}
+
+impl ConstantTimeEq for Choice {
+    #[inline]
+    fn ct_eq(&self, other: &Choice) -> Choice {
+        !(*self ^ *other)
+    }
+}
+
+macro_rules! integer_equal {
+    ($($unsigned:ident, $signed:ident, $bits:literal;)*) => {$(
+        impl ConstantTimeEq for $unsigned {
+            #[inline]
+            fn ct_eq(&self, other: &$unsigned) -> Choice {
+                // x is 0 just when self is other
+                let x: $unsigned = self ^ other;
+                // If x is 0, so are x and -x. Otherwise one of them has the high bit.
+                let y: $unsigned = (x | x.wrapping_neg()) >> ($bits - 1);
+                Choice::from((y ^ 1) as u8)
+            }
+        }
+
+        impl ConstantTimeEq for $signed {
+            /// The same bits as the unsigned type.
+            #[inline]
+            fn ct_eq(&self, other: &$signed) -> Choice {
+                self.cast_unsigned().ct_eq(&other.cast_unsigned())
+            }
+        }
+    )*};
+}
+
+integer_equal! {
+    u8, i8, 8;
+    u16, i16, 16;
+    u32, i32, 32;
+    u64, i64, 64;
+    u128, i128, 128;
+    usize, isize, 64;
+}

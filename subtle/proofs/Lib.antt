@@ -1,0 +1,231 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Bits
+pub mod Lists
+
+from Prim.Native.Nat use bit_and, bit_xor, ℕ, ◌%◌, ◌^◌, ◌-◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.subtle.crate.needs use
+    choice-impl-From-u8-for-Choice-from-returns-goal, eq-all_equal-loop-i-preserved-goal, eq-all_equal-returns-goal,
+    order-impl-ConstantTimeGreater-for-u128-ct_gt-returns-goal,
+    select-impl-ConditionallySelectable-for-T-N-conditional_select-loop-i-preserved-goal,
+    select-impl-ConditionallySelectable-for-T-N-conditional_select-returns-goal,
+    eq-impl-ConstantTimeEq-for-u8-ct_eq-returns-goal,
+    eq-impl-ConstantTimeEq-for-u16-ct_eq-cast-result-goal,
+    eq-impl-ConstantTimeEq-for-u16-ct_eq-returns-goal,
+    eq-impl-ConstantTimeEq-for-u32-ct_eq-cast-result-goal,
+    eq-impl-ConstantTimeEq-for-u32-ct_eq-returns-goal,
+    eq-impl-ConstantTimeEq-for-u64-ct_eq-cast-result-goal,
+    eq-impl-ConstantTimeEq-for-u64-ct_eq-returns-goal,
+    eq-impl-ConstantTimeEq-for-u128-ct_eq-cast-result-goal,
+    eq-impl-ConstantTimeEq-for-u128-ct_eq-returns-goal,
+    eq-impl-ConstantTimeEq-for-usize-ct_eq-cast-result-goal,
+    eq-impl-ConstantTimeEq-for-usize-ct_eq-returns-goal,
+    select-impl-ConditionallySelectable-for-u8-conditional_select-returns-goal,
+    select-impl-ConditionallySelectable-for-u16-conditional_select-returns-goal,
+    select-impl-ConditionallySelectable-for-u32-conditional_select-returns-goal,
+    select-impl-ConditionallySelectable-for-u64-conditional_select-returns-goal,
+    select-impl-ConditionallySelectable-for-u128-conditional_select-returns-goal
+from Rattle.subtle.crate.proofs.Bits use
+    gt-halves,
+    eq-choice-128,
+    eq-choice-16,
+    eq-choice-32,
+    eq-choice-64,
+    eq-choice-8,
+    eq-small-128,
+    eq-small-16,
+    eq-small-32,
+    eq-small-64,
+    eq-small-8,
+    select-128,
+    select-16,
+    select-32,
+    select-64,
+    select-8
+from Rattle.subtle.crate.proofs.Lists use and-bit, cond-elem, cond-length, set-step, take-step
+from std.List use [], append-nil, ◌++◌
+from native.Bits use bit_and-two-pow-sub-one
+from native.List use drop, drop_of_length-le, set, take, take_of_length-le
+from std.Bool use false≢true
+from std.Logic use inl, inr, ◌⊎◌
+from native.Bool use eqb
+from Prim.Native.Nat use suc
+from std.Bool use cond, false, true, ◌||◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (auto)
+
+pub choice-impl-From-u8-for-Choice-from-returns {𝓁} : choice-impl-From-u8-for-Choice-from-returns-goal {𝓁}
+choice-impl-From-u8-for-Choice-from-returns known =
+    ap (λ v. eqb (bit_and v (2 ^ 1 - 1)) 1) known.black_box.ensures.value
+    ∙ ap (λ v. eqb v 1) (bit_and-two-pow-sub-one 1 known.args.input)
+
+pub eq-impl-ConstantTimeEq-for-u8-ct_eq-returns {𝓁} : eq-impl-ConstantTimeEq-for-u8-ct_eq-returns-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u8-ct_eq-returns known =
+    let r = known.from.ensures.value in
+    let e = eq-choice-8 known.args.self!.now known.args.other!.now known.x!.result known.wrapping_neg.result known.y!.result
+      known.x!.is known.x!.range known.wrapping_neg.ensures.value known.y!.is in
+    (λ h. e.0 (sym r ∙ h), λ s. r ∙ e.1 s)
+
+pub eq-impl-ConstantTimeEq-for-u16-ct_eq-cast-result {𝓁} : eq-impl-ConstantTimeEq-for-u16-ct_eq-cast-result-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u16-ct_eq-cast-result known =
+    eq-small-16 known.x!.result known.wrapping_neg.result known.y!.result known.x!.range known.wrapping_neg.ensures.value
+      known.y!.is
+
+pub eq-impl-ConstantTimeEq-for-u16-ct_eq-returns {𝓁} : eq-impl-ConstantTimeEq-for-u16-ct_eq-returns-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u16-ct_eq-returns known =
+    let r = known.from.ensures.value in
+    let e = eq-choice-16 known.args.self!.now known.args.other!.now known.x!.result known.wrapping_neg.result known.y!.result
+      known.x!.is known.x!.range known.wrapping_neg.ensures.value known.y!.is in
+    (λ h. e.0 (sym r ∙ h), λ s. r ∙ e.1 s)
+
+pub eq-impl-ConstantTimeEq-for-u32-ct_eq-cast-result {𝓁} : eq-impl-ConstantTimeEq-for-u32-ct_eq-cast-result-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u32-ct_eq-cast-result known =
+    eq-small-32 known.x!.result known.wrapping_neg.result known.y!.result known.x!.range known.wrapping_neg.ensures.value
+      known.y!.is
+
+pub eq-impl-ConstantTimeEq-for-u32-ct_eq-returns {𝓁} : eq-impl-ConstantTimeEq-for-u32-ct_eq-returns-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u32-ct_eq-returns known =
+    let r = known.from.ensures.value in
+    let e = eq-choice-32 known.args.self!.now known.args.other!.now known.x!.result known.wrapping_neg.result known.y!.result
+      known.x!.is known.x!.range known.wrapping_neg.ensures.value known.y!.is in
+    (λ h. e.0 (sym r ∙ h), λ s. r ∙ e.1 s)
+
+pub eq-impl-ConstantTimeEq-for-u64-ct_eq-cast-result {𝓁} : eq-impl-ConstantTimeEq-for-u64-ct_eq-cast-result-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u64-ct_eq-cast-result known =
+    eq-small-64 known.x!.result known.wrapping_neg.result known.y!.result known.x!.range known.wrapping_neg.ensures.value
+      known.y!.is
+
+pub eq-impl-ConstantTimeEq-for-u64-ct_eq-returns {𝓁} : eq-impl-ConstantTimeEq-for-u64-ct_eq-returns-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u64-ct_eq-returns known =
+    let r = known.from.ensures.value in
+    let e = eq-choice-64 known.args.self!.now known.args.other!.now known.x!.result known.wrapping_neg.result known.y!.result
+      known.x!.is known.x!.range known.wrapping_neg.ensures.value known.y!.is in
+    (λ h. e.0 (sym r ∙ h), λ s. r ∙ e.1 s)
+
+pub eq-impl-ConstantTimeEq-for-u128-ct_eq-cast-result {𝓁} : eq-impl-ConstantTimeEq-for-u128-ct_eq-cast-result-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u128-ct_eq-cast-result known =
+    eq-small-128 known.x!.result known.wrapping_neg.result known.y!.result known.x!.range known.wrapping_neg.ensures.value
+      known.y!.is
+
+pub eq-impl-ConstantTimeEq-for-u128-ct_eq-returns {𝓁} : eq-impl-ConstantTimeEq-for-u128-ct_eq-returns-goal {𝓁}
+eq-impl-ConstantTimeEq-for-u128-ct_eq-returns known =
+    let r = known.from.ensures.value in
+    let e = eq-choice-128 known.args.self!.now known.args.other!.now known.x!.result known.wrapping_neg.result known.y!.result
+      known.x!.is known.x!.range known.wrapping_neg.ensures.value known.y!.is in
+    (λ h. e.0 (sym r ∙ h), λ s. r ∙ e.1 s)
+
+pub eq-impl-ConstantTimeEq-for-usize-ct_eq-cast-result {𝓁} : eq-impl-ConstantTimeEq-for-usize-ct_eq-cast-result-goal {𝓁}
+eq-impl-ConstantTimeEq-for-usize-ct_eq-cast-result known =
+    eq-small-64 known.x!.result known.wrapping_neg.result known.y!.result (omega (known.x!.range, known.wide_words.address_space)) (known.wrapping_neg.ensures.value ∙ ap (λ m. (m - known.x!.result) % m) (sym known.target-width ∙ known.wide_words.address_space))
+      known.y!.is
+
+pub eq-impl-ConstantTimeEq-for-usize-ct_eq-returns {𝓁} : eq-impl-ConstantTimeEq-for-usize-ct_eq-returns-goal {𝓁}
+eq-impl-ConstantTimeEq-for-usize-ct_eq-returns known =
+    let r = known.from.ensures.value in
+    let e = eq-choice-64 known.args.self!.now known.args.other!.now known.x!.result known.wrapping_neg.result known.y!.result
+      known.x!.is (omega (known.x!.range, known.wide_words.address_space)) (known.wrapping_neg.ensures.value ∙ ap (λ m. (m - known.x!.result) % m) (sym known.target-width ∙ known.wide_words.address_space)) known.y!.is in
+    (λ h. e.0 (sym r ∙ h), λ s. r ∙ e.1 s)
+
+pub select-impl-ConditionallySelectable-for-u8-conditional_select-returns {𝓁} : select-impl-ConditionallySelectable-for-u8-conditional_select-returns-goal {𝓁}
+select-impl-ConditionallySelectable-for-u8-conditional_select-returns known =
+    select-8 known.args.a!.now known.args.b!.now known.unwrap_u8.result known.wrapping_sub-mask!.result known.args.choice!
+      known.ranges.a! known.ranges.b! known.unwrap_u8.ensures.value known.wrapping_sub-mask!.ensures.value
+
+pub select-impl-ConditionallySelectable-for-u16-conditional_select-returns {𝓁} : select-impl-ConditionallySelectable-for-u16-conditional_select-returns-goal {𝓁}
+select-impl-ConditionallySelectable-for-u16-conditional_select-returns known =
+    select-16 known.args.a!.now known.args.b!.now known.unwrap_u8.result known.wrapping_sub-mask!.result known.args.choice!
+      known.ranges.a! known.ranges.b! known.unwrap_u8.ensures.value known.wrapping_sub-mask!.ensures.value
+
+pub select-impl-ConditionallySelectable-for-u32-conditional_select-returns {𝓁} : select-impl-ConditionallySelectable-for-u32-conditional_select-returns-goal {𝓁}
+select-impl-ConditionallySelectable-for-u32-conditional_select-returns known =
+    select-32 known.args.a!.now known.args.b!.now known.unwrap_u8.result known.wrapping_sub-mask!.result known.args.choice!
+      known.ranges.a! known.ranges.b! known.unwrap_u8.ensures.value known.wrapping_sub-mask!.ensures.value
+
+pub select-impl-ConditionallySelectable-for-u64-conditional_select-returns {𝓁} : select-impl-ConditionallySelectable-for-u64-conditional_select-returns-goal {𝓁}
+select-impl-ConditionallySelectable-for-u64-conditional_select-returns known =
+    select-64 known.args.a!.now known.args.b!.now known.unwrap_u8.result known.wrapping_sub-mask!.result known.args.choice!
+      known.ranges.a! known.ranges.b! known.unwrap_u8.ensures.value known.wrapping_sub-mask!.ensures.value
+
+pub select-impl-ConditionallySelectable-for-u128-conditional_select-returns {𝓁} : select-impl-ConditionallySelectable-for-u128-conditional_select-returns-goal {𝓁}
+select-impl-ConditionallySelectable-for-u128-conditional_select-returns known =
+    select-128 known.args.a!.now known.args.b!.now known.unwrap_u8.result known.wrapping_sub-mask!.result known.args.choice!
+      known.ranges.a! known.ranges.b! known.unwrap_u8.ensures.value known.wrapping_sub-mask!.ensures.value
+
+pub eq-all_equal-loop-i-preserved {𝓁} : eq-all_equal-loop-i-preserved-goal {𝓁}
+eq-all_equal-loop-i-preserved _ known =
+    let inv = known.loop-i.invariant in
+    let i : ℕ = known.loop-i.i in
+    let l = known.args.left.now in
+    let r = known.args.right.now in
+    let next : known.i.result ≡ suc i = omega known.i.is in
+    let ab = and-bit known.loop-i.x known.unwrap_u8.result known.ct_eq.result inv.3 known.unwrap_u8.ensures.value in
+    let step = take-step l r i known.element-left.value known.element-right.value (sym inv.1 ∙ inv.2)
+      (omega (known.loop-i-test.is, inv.1)) known.element-left.is known.element-right.is in
+    let same = known.ct_eq.ensures.value in
+    ( omega (known.i.is, known.loop-i-test.is, inv.0), inv.1, inv.2, omega (known.x.is, ab.0),
+      ( λ h. let p = ab.1.0 (sym known.x.is ∙ h) in
+          ap (λ k. take k l) next ∙ step.1 (inv.4.0 p.0, same.0 p.1) ∙ ap (λ k. take k r) (sym next),
+        λ e. let q = step.0 (ap (λ k. take k l) (sym next) ∙ e ∙ ap (λ k. take k r) next) in
+          known.x.is ∙ ab.1.1 (inv.4.1 q.0, same.1 q.1) ) )
+
+pub eq-all_equal-returns {𝓁} : eq-all_equal-returns-goal {𝓁}
+eq-all_equal-returns _ known =
+    let inv = known.loop-i.invariant in
+    let i : ℕ = known.loop-i.i in
+    let l = known.args.left.now in
+    let r = known.args.right.now in
+    let whole_l : take i l ≡ l = take_of_length-le l {i = i} (omega (inv.0, inv.1, known.loop-i-test.is)) in
+    let whole_r : take i r ≡ r = take_of_length-le r {i = i} (omega (inv.0, inv.2, known.loop-i-test.is)) in
+    let res = known.from-2.ensures.value in
+    let cases : (known.loop-i.x ≡ 0) ⊎ (known.loop-i.x ≡ 1) = omega inv.3 in
+    elim cases [
+      inl z ↦
+        let f : known.from-2.result ≡ false = res ∙ ap (λ v. eqb (v % 2) 1) z in
+        (λ h. absurd (false≢true (sym f ∙ h)),
+         λ e. absurd (omega (z, inv.4.1 (whole_l ∙ e ∙ sym whole_r))))
+    | inr o ↦
+        let t : known.from-2.result ≡ true = res ∙ ap (λ v. eqb (v % 2) 1) o in
+        (λ _. sym whole_l ∙ inv.4.0 o ∙ whole_r, λ _. t)
+    ]
+
+pub order-impl-ConstantTimeGreater-for-u128-ct_gt-returns {𝓁} : order-impl-ConstantTimeGreater-for-u128-ct_gt-returns-goal {𝓁}
+order-impl-ConstantTimeGreater-for-u128-ct_gt-returns known =
+    let r = known.bitor.ensures.value ∙ ap (λ v. known.ct_gt.result || v) known.bitand.ensures.value in
+    let lem = gt-halves known.args.self.now known.args.other.now known.ct_gt.result known.ct_eq.result known.ct_gt-2.result
+      known.ranges.self known.ranges.other known.ct_gt.ensures.value known.ct_eq.ensures.value known.ct_gt-2.ensures.value in
+    (λ h. lem.0 (sym r ∙ h), λ lt. r ∙ lem.1 lt)
+
+pub select-impl-ConditionallySelectable-for-T-N-conditional_select-loop-i-preserved {𝓁} :
+    select-impl-ConditionallySelectable-for-T-N-conditional_select-loop-i-preserved-goal {𝓁}
+select-impl-ConditionallySelectable-for-T-N-conditional_select-loop-i-preserved _ known =
+    let inv = known.loop-i.invariant in
+    let i : ℕ = known.loop-i.i in
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let c = known.args.choice in
+    let next : known.i.result ≡ suc i = omega known.i.is in
+    let size = cond-length c a b inv.1 in
+    let v = known.conditional_select-output.ensures.value in
+    ( omega (known.i.is, known.loop-i-test.is, known.ranges.a-length), inv.1,
+      ap (λ o. set o i known.conditional_select-output.result) inv.2
+      ∙ ap (λ x. set (take i (cond c b a) ++ drop i a) i x) v
+      ∙ set-step (cond c b a) a i _ size (omega (known.loop-i-test.is, known.ranges.a-length))
+          (cond-elem c a b i known.element-a.value known.element-b.value known.element-a.is known.element-b.is)
+      ∙ ap (λ k. take k (cond c b a) ++ drop k a) (sym next) )
+
+pub select-impl-ConditionallySelectable-for-T-N-conditional_select-returns {𝓁} :
+    select-impl-ConditionallySelectable-for-T-N-conditional_select-returns-goal {𝓁}
+select-impl-ConditionallySelectable-for-T-N-conditional_select-returns _ known =
+    let inv = known.loop-i.invariant in
+    let i : ℕ = known.loop-i.i in
+    let a = known.args.a.now in
+    let b = known.args.b.now in
+    let c = known.args.choice in
+    let size = cond-length c a b inv.1 in
+    let all : take i (cond c b a) ≡ cond c b a =
+      take_of_length-le (cond c b a) {i = i} (omega (size, known.ranges.a-length, known.loop-i-test.is)) in
+    let none : drop i a ≡ [] = drop_of_length-le a {i = i} (omega (known.ranges.a-length, known.loop-i-test.is)) in
+    inv.2 ∙ cc (all, none) ∙ append-nil (cond c b a)

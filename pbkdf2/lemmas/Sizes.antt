@@ -1,0 +1,232 @@
+-- Copyright 2026 The scrypt-rattle Authors
+-- Copyright 2026 The hmac-rattle Authors
+-- SPDX-License-Identifier: GPL-3.0-only
+
+-- Lemmas on the sizes of blocks: for each length of the pseudorandom function's output, 28, 32, 48 and 64 bytes, the
+-- same lemmas with that number, so that `omega` can count with it. Their names end with the number.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.pbkdf2.specs.Crate use derived, wrapped_blocks
+from Rattle.pbkdf2.specs.Internal use paste
+from Rattle.pbkdf2.specs.Lemmas.Lists use paste-take, wrapped-next, wrapped-short
+from Rattle.pbkdf2.specs.Rfc use block_count, blocks, f, longest, pbkdf2
+from native.List use
+    drop, drop_of_length-le, length, length-append, length-take_of_le, take, take-append, take_of_length-le
+from std.List use List, [], append-nil, append_assoc, ◌++◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+-- ---- Blocks of 28 bytes
+
+pub wrapped-none-28 : (R : List ℕ → List ℕ → List ℕ) (P S res : List ℕ) (c : ℕ) → take (28 * 0) res ≡ wrapped_blocks R P S c 0
+unfolding wrapped_blocks
+wrapped-none-28 R P S res c = refl
+
+-- One more whole block is written.
+pub blocks-step-28 : (res res2 t ws : List ℕ) (i : ℕ) → length t ≡ 28 → 28 * i + 28 ≤ length res →
+    take (28 * i) res ≡ ws → res2 ≡ paste (28 * i) res t → take (28 * (i + 1)) res2 ≡ ws ++ t
+blocks-step-28 res res2 t ws i size fits so_far is_res2 =
+    let n : 28 * (i + 1) ≡ 28 * i + length t = omega size in
+      ap (λ k. take k res2) n
+      ∙ ap (take (28 * i + length t)) is_res2
+      ∙ paste-take res t (28 * i) (omega fits)
+      ∙ ap (λ l. l ++ t) so_far
+
+-- The key ends with a whole block.
+pub whole-derived-28 : (R : List ℕ → List ℕ → List ℕ) (P S res : List ℕ) (c len i : ℕ) → length res ≡ len → len ≡ 28 * i →
+    take (28 * i) res ≡ wrapped_blocks R P S c i → res ≡ derived R 28 P S c len
+unfolding derived
+whole-derived-28 R P S res c len i size is_len so_far =
+    let count : block_count 28 len ≡ i = omega is_len in
+    let all : take (28 * i) res ≡ res = take_of_length-le res (omega (size, is_len)) in
+    let again : take len res ≡ res = take_of_length-le res (omega size) in
+      sym again ∙ ap (take len) (sym all ∙ so_far) ∙ ap (λ l. take len (wrapped_blocks R P S c l)) (sym count)
+
+-- The key ends with a part of a block.
+pub part-derived-28 : (R : List ℕ → List ℕ → List ℕ) (P S res res2 t : List ℕ) (c len i rest : ℕ) → length res ≡ len → length t ≡ 28 →
+    28 * i < len → len < 28 * i + 28 → rest ≡ len - 28 * i → take (28 * i) res ≡ wrapped_blocks R P S c i →
+    t ≡ f R P S c ((i + 1) % 2 ^ 32) → res2 ≡ paste (28 * i) res (take rest t) → res2 ≡ derived R 28 P S c len
+unfolding derived
+part-derived-28 R P S res res2 t c len i rest size size_t above below is_rest so_far is_t is_res2 =
+    let ws : List ℕ = wrapped_blocks R P S c i in
+    let count : block_count 28 len ≡ i + 1 = omega (above, below) in
+    let size_ws : length ws ≡ 28 * i = ap length (sym so_far) ∙ length-take_of_le (28 * i) res (omega (size, above)) in
+    let size_part : length (take rest t) ≡ rest = length-take_of_le rest t (omega (size_t, is_rest, below)) in
+    let nothing : drop (28 * i + length (take rest t)) res ≡ [] =
+      drop_of_length-le res (omega (size, size_part, is_rest, above)) in
+    let written : res2 ≡ ws ++ take rest t =
+      is_res2
+      ∙ ap (λ l. take (28 * i) res ++ (take rest t ++ l)) nothing
+      ∙ ap (λ l. take (28 * i) res ++ l) (append-nil (take rest t))
+      ∙ ap (λ l. l ++ take rest t) so_far in
+    let cut : take len (ws ++ t) ≡ ws ++ take rest t =
+      take-append len ws t
+      ∙ ap (λ l. l ++ take (len - length ws) t) (take_of_length-le ws (omega (size_ws, above)))
+      ∙ ap (λ n. ws ++ take n t) (omega (size_ws, is_rest)) in
+      written ∙ sym cut ∙ ap (λ b. take len (ws ++ b)) is_t ∙ sym (ap (take len) (wrapped-next R P S c i))
+      ∙ ap (λ l. take len (wrapped_blocks R P S c l)) (sym count)
+
+pub derived-is-rfc-28 : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (c len : ℕ) → len ≤ longest 28 → derived R 28 P S c len ≡ pbkdf2 R 28 P S c len
+unfolding derived pbkdf2
+derived-is-rfc-28 R P S c len short = ap (take len) (wrapped-short R P S c (block_count 28 len) (omega short))
+
+-- ---- Blocks of 32 bytes
+
+pub wrapped-none-32 : (R : List ℕ → List ℕ → List ℕ) (P S res : List ℕ) (c : ℕ) → take (32 * 0) res ≡ wrapped_blocks R P S c 0
+unfolding wrapped_blocks
+wrapped-none-32 R P S res c = refl
+
+-- One more whole block is written.
+pub blocks-step-32 : (res res2 t ws : List ℕ) (i : ℕ) → length t ≡ 32 → 32 * i + 32 ≤ length res →
+    take (32 * i) res ≡ ws → res2 ≡ paste (32 * i) res t → take (32 * (i + 1)) res2 ≡ ws ++ t
+blocks-step-32 res res2 t ws i size fits so_far is_res2 =
+    let n : 32 * (i + 1) ≡ 32 * i + length t = omega size in
+      ap (λ k. take k res2) n
+      ∙ ap (take (32 * i + length t)) is_res2
+      ∙ paste-take res t (32 * i) (omega fits)
+      ∙ ap (λ l. l ++ t) so_far
+
+-- The key ends with a whole block.
+pub whole-derived-32 : (R : List ℕ → List ℕ → List ℕ) (P S res : List ℕ) (c len i : ℕ) → length res ≡ len → len ≡ 32 * i →
+    take (32 * i) res ≡ wrapped_blocks R P S c i → res ≡ derived R 32 P S c len
+unfolding derived
+whole-derived-32 R P S res c len i size is_len so_far =
+    let count : block_count 32 len ≡ i = omega is_len in
+    let all : take (32 * i) res ≡ res = take_of_length-le res (omega (size, is_len)) in
+    let again : take len res ≡ res = take_of_length-le res (omega size) in
+      sym again ∙ ap (take len) (sym all ∙ so_far) ∙ ap (λ l. take len (wrapped_blocks R P S c l)) (sym count)
+
+-- The key ends with a part of a block.
+pub part-derived-32 : (R : List ℕ → List ℕ → List ℕ) (P S res res2 t : List ℕ) (c len i rest : ℕ) → length res ≡ len → length t ≡ 32 →
+    32 * i < len → len < 32 * i + 32 → rest ≡ len - 32 * i → take (32 * i) res ≡ wrapped_blocks R P S c i →
+    t ≡ f R P S c ((i + 1) % 2 ^ 32) → res2 ≡ paste (32 * i) res (take rest t) → res2 ≡ derived R 32 P S c len
+unfolding derived
+part-derived-32 R P S res res2 t c len i rest size size_t above below is_rest so_far is_t is_res2 =
+    let ws : List ℕ = wrapped_blocks R P S c i in
+    let count : block_count 32 len ≡ i + 1 = omega (above, below) in
+    let size_ws : length ws ≡ 32 * i = ap length (sym so_far) ∙ length-take_of_le (32 * i) res (omega (size, above)) in
+    let size_part : length (take rest t) ≡ rest = length-take_of_le rest t (omega (size_t, is_rest, below)) in
+    let nothing : drop (32 * i + length (take rest t)) res ≡ [] =
+      drop_of_length-le res (omega (size, size_part, is_rest, above)) in
+    let written : res2 ≡ ws ++ take rest t =
+      is_res2
+      ∙ ap (λ l. take (32 * i) res ++ (take rest t ++ l)) nothing
+      ∙ ap (λ l. take (32 * i) res ++ l) (append-nil (take rest t))
+      ∙ ap (λ l. l ++ take rest t) so_far in
+    let cut : take len (ws ++ t) ≡ ws ++ take rest t =
+      take-append len ws t
+      ∙ ap (λ l. l ++ take (len - length ws) t) (take_of_length-le ws (omega (size_ws, above)))
+      ∙ ap (λ n. ws ++ take n t) (omega (size_ws, is_rest)) in
+      written ∙ sym cut ∙ ap (λ b. take len (ws ++ b)) is_t ∙ sym (ap (take len) (wrapped-next R P S c i))
+      ∙ ap (λ l. take len (wrapped_blocks R P S c l)) (sym count)
+
+pub derived-is-rfc-32 : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (c len : ℕ) → len ≤ longest 32 → derived R 32 P S c len ≡ pbkdf2 R 32 P S c len
+unfolding derived pbkdf2
+derived-is-rfc-32 R P S c len short = ap (take len) (wrapped-short R P S c (block_count 32 len) (omega short))
+
+-- ---- Blocks of 48 bytes
+
+pub wrapped-none-48 : (R : List ℕ → List ℕ → List ℕ) (P S res : List ℕ) (c : ℕ) → take (48 * 0) res ≡ wrapped_blocks R P S c 0
+unfolding wrapped_blocks
+wrapped-none-48 R P S res c = refl
+
+-- One more whole block is written.
+pub blocks-step-48 : (res res2 t ws : List ℕ) (i : ℕ) → length t ≡ 48 → 48 * i + 48 ≤ length res →
+    take (48 * i) res ≡ ws → res2 ≡ paste (48 * i) res t → take (48 * (i + 1)) res2 ≡ ws ++ t
+blocks-step-48 res res2 t ws i size fits so_far is_res2 =
+    let n : 48 * (i + 1) ≡ 48 * i + length t = omega size in
+      ap (λ k. take k res2) n
+      ∙ ap (take (48 * i + length t)) is_res2
+      ∙ paste-take res t (48 * i) (omega fits)
+      ∙ ap (λ l. l ++ t) so_far
+
+-- The key ends with a whole block.
+pub whole-derived-48 : (R : List ℕ → List ℕ → List ℕ) (P S res : List ℕ) (c len i : ℕ) → length res ≡ len → len ≡ 48 * i →
+    take (48 * i) res ≡ wrapped_blocks R P S c i → res ≡ derived R 48 P S c len
+unfolding derived
+whole-derived-48 R P S res c len i size is_len so_far =
+    let count : block_count 48 len ≡ i = omega is_len in
+    let all : take (48 * i) res ≡ res = take_of_length-le res (omega (size, is_len)) in
+    let again : take len res ≡ res = take_of_length-le res (omega size) in
+      sym again ∙ ap (take len) (sym all ∙ so_far) ∙ ap (λ l. take len (wrapped_blocks R P S c l)) (sym count)
+
+-- The key ends with a part of a block.
+pub part-derived-48 : (R : List ℕ → List ℕ → List ℕ) (P S res res2 t : List ℕ) (c len i rest : ℕ) → length res ≡ len → length t ≡ 48 →
+    48 * i < len → len < 48 * i + 48 → rest ≡ len - 48 * i → take (48 * i) res ≡ wrapped_blocks R P S c i →
+    t ≡ f R P S c ((i + 1) % 2 ^ 32) → res2 ≡ paste (48 * i) res (take rest t) → res2 ≡ derived R 48 P S c len
+unfolding derived
+part-derived-48 R P S res res2 t c len i rest size size_t above below is_rest so_far is_t is_res2 =
+    let ws : List ℕ = wrapped_blocks R P S c i in
+    let count : block_count 48 len ≡ i + 1 = omega (above, below) in
+    let size_ws : length ws ≡ 48 * i = ap length (sym so_far) ∙ length-take_of_le (48 * i) res (omega (size, above)) in
+    let size_part : length (take rest t) ≡ rest = length-take_of_le rest t (omega (size_t, is_rest, below)) in
+    let nothing : drop (48 * i + length (take rest t)) res ≡ [] =
+      drop_of_length-le res (omega (size, size_part, is_rest, above)) in
+    let written : res2 ≡ ws ++ take rest t =
+      is_res2
+      ∙ ap (λ l. take (48 * i) res ++ (take rest t ++ l)) nothing
+      ∙ ap (λ l. take (48 * i) res ++ l) (append-nil (take rest t))
+      ∙ ap (λ l. l ++ take rest t) so_far in
+    let cut : take len (ws ++ t) ≡ ws ++ take rest t =
+      take-append len ws t
+      ∙ ap (λ l. l ++ take (len - length ws) t) (take_of_length-le ws (omega (size_ws, above)))
+      ∙ ap (λ n. ws ++ take n t) (omega (size_ws, is_rest)) in
+      written ∙ sym cut ∙ ap (λ b. take len (ws ++ b)) is_t ∙ sym (ap (take len) (wrapped-next R P S c i))
+      ∙ ap (λ l. take len (wrapped_blocks R P S c l)) (sym count)
+
+pub derived-is-rfc-48 : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (c len : ℕ) → len ≤ longest 48 → derived R 48 P S c len ≡ pbkdf2 R 48 P S c len
+unfolding derived pbkdf2
+derived-is-rfc-48 R P S c len short = ap (take len) (wrapped-short R P S c (block_count 48 len) (omega short))
+
+-- ---- Blocks of 64 bytes
+
+pub wrapped-none-64 : (R : List ℕ → List ℕ → List ℕ) (P S res : List ℕ) (c : ℕ) → take (64 * 0) res ≡ wrapped_blocks R P S c 0
+unfolding wrapped_blocks
+wrapped-none-64 R P S res c = refl
+
+-- One more whole block is written.
+pub blocks-step-64 : (res res2 t ws : List ℕ) (i : ℕ) → length t ≡ 64 → 64 * i + 64 ≤ length res →
+    take (64 * i) res ≡ ws → res2 ≡ paste (64 * i) res t → take (64 * (i + 1)) res2 ≡ ws ++ t
+blocks-step-64 res res2 t ws i size fits so_far is_res2 =
+    let n : 64 * (i + 1) ≡ 64 * i + length t = omega size in
+      ap (λ k. take k res2) n
+      ∙ ap (take (64 * i + length t)) is_res2
+      ∙ paste-take res t (64 * i) (omega fits)
+      ∙ ap (λ l. l ++ t) so_far
+
+-- The key ends with a whole block.
+pub whole-derived-64 : (R : List ℕ → List ℕ → List ℕ) (P S res : List ℕ) (c len i : ℕ) → length res ≡ len → len ≡ 64 * i →
+    take (64 * i) res ≡ wrapped_blocks R P S c i → res ≡ derived R 64 P S c len
+unfolding derived
+whole-derived-64 R P S res c len i size is_len so_far =
+    let count : block_count 64 len ≡ i = omega is_len in
+    let all : take (64 * i) res ≡ res = take_of_length-le res (omega (size, is_len)) in
+    let again : take len res ≡ res = take_of_length-le res (omega size) in
+      sym again ∙ ap (take len) (sym all ∙ so_far) ∙ ap (λ l. take len (wrapped_blocks R P S c l)) (sym count)
+
+-- The key ends with a part of a block.
+pub part-derived-64 : (R : List ℕ → List ℕ → List ℕ) (P S res res2 t : List ℕ) (c len i rest : ℕ) → length res ≡ len → length t ≡ 64 →
+    64 * i < len → len < 64 * i + 64 → rest ≡ len - 64 * i → take (64 * i) res ≡ wrapped_blocks R P S c i →
+    t ≡ f R P S c ((i + 1) % 2 ^ 32) → res2 ≡ paste (64 * i) res (take rest t) → res2 ≡ derived R 64 P S c len
+unfolding derived
+part-derived-64 R P S res res2 t c len i rest size size_t above below is_rest so_far is_t is_res2 =
+    let ws : List ℕ = wrapped_blocks R P S c i in
+    let count : block_count 64 len ≡ i + 1 = omega (above, below) in
+    let size_ws : length ws ≡ 64 * i = ap length (sym so_far) ∙ length-take_of_le (64 * i) res (omega (size, above)) in
+    let size_part : length (take rest t) ≡ rest = length-take_of_le rest t (omega (size_t, is_rest, below)) in
+    let nothing : drop (64 * i + length (take rest t)) res ≡ [] =
+      drop_of_length-le res (omega (size, size_part, is_rest, above)) in
+    let written : res2 ≡ ws ++ take rest t =
+      is_res2
+      ∙ ap (λ l. take (64 * i) res ++ (take rest t ++ l)) nothing
+      ∙ ap (λ l. take (64 * i) res ++ l) (append-nil (take rest t))
+      ∙ ap (λ l. l ++ take rest t) so_far in
+    let cut : take len (ws ++ t) ≡ ws ++ take rest t =
+      take-append len ws t
+      ∙ ap (λ l. l ++ take (len - length ws) t) (take_of_length-le ws (omega (size_ws, above)))
+      ∙ ap (λ n. ws ++ take n t) (omega (size_ws, is_rest)) in
+      written ∙ sym cut ∙ ap (λ b. take len (ws ++ b)) is_t ∙ sym (ap (take len) (wrapped-next R P S c i))
+      ∙ ap (λ l. take len (wrapped_blocks R P S c l)) (sym count)
+
+pub derived-is-rfc-64 : (R : List ℕ → List ℕ → List ℕ) (P S : List ℕ) (c len : ℕ) → len ≤ longest 64 → derived R 64 P S c len ≡ pbkdf2 R 64 P S c len
+unfolding derived pbkdf2
+derived-is-rfc-64 R P S c len short = ap (take len) (wrapped-short R P S c (block_count 64 len) (omega short))

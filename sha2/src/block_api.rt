@@ -1,0 +1,29 @@
+// Copyright 2026 The sha2-rattle Authors
+// SPDX-License-Identifier: GPL-3.0-only
+
+//! The compression functions by themselves, for protocols that use them without the padding, as `sha2::block_api`.
+
+use sha256::sha256_block_data_order;
+use sha512::sha512_block_data_order;
+
+/// Takes the SHA-256 hash value `state` through these blocks, one after the other.
+pub fn compress256(state: &mut [u32; 8], blocks: &[[u8; 64]])
+    ensures { state.new ≡ specs.compress_all256 state.old blocks.now }
+{
+    let mut i = 0;
+    while i < blocks.len() {
+        sha256_block_data_order(state, &blocks[i], 1);
+        i += 1;
+    }
+}
+
+/// Takes the SHA-512 hash value `state` through these blocks, one after the other.
+pub fn compress512(state: &mut [u64; 8], blocks: &[[u8; 128]])
+    ensures { state.new ≡ specs.compress_all512 state.old blocks.now }
+{
+    let mut i = 0;
+    while i < blocks.len() {
+        sha512_block_data_order(state, &blocks[i], 1);
+        i += 1;
+    }
+}

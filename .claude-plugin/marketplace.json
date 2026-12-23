@@ -1,0 +1,15 @@
+{
+  "name": "hmac-rattle",
+  "owner": {
+    "name": "jiayaoqijia",
+    "url": "https://github.com/jiayaoqijia"
+  },
+  "description": "Use hmac-rattle, HMAC and PBKDF2 over SHA-2 (the crates hmac 0.13.0 and pbkdf2 0.13.0) with proofs, for Rattle.",
+  "plugins": [
+    {
+      "name": "hmac-rattle",
+      "source": "./",
+      "description": "Use hmac-rattle, HMAC and PBKDF2 over SHA-2 (the crates hmac 0.13.0 and pbkdf2 0.13.0) with proofs, for Rattle."
+    }
+  ]
+}
